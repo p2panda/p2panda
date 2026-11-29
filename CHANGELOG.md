@@ -13,6 +13,10 @@ Highlights are marked with a pancake 🥞
 
 - node: Define `EventDelivery` traits and types [#1608](https://github.com/p2panda/p2panda/pull/1608)
 
+### Fixed
+
+- encryption: Make sign_bit equality check constant-time [#1638](https://github.com/p2panda/p2panda/pull/1638)
+
 ## [0.8.2] - 25/11/2026
 
 ### Added
