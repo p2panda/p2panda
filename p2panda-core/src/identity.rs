@@ -172,7 +172,7 @@ impl PartialOrd for VerifyingKey {
 
 impl Ord for VerifyingKey {
     fn cmp(&self, other: &Self) -> std::cmp::Ordering {
-        self.to_hex().cmp(&other.to_hex())
+        self.0.as_bytes().cmp(other.0.as_bytes())
     }
 }
 
