@@ -13,6 +13,10 @@ Highlights are marked with a pancake 🥞
 
 - node: Define `EventDelivery` traits and types [#1608](https://github.com/p2panda/p2panda/pull/1608)
 
+### Fixed
+
+- core: Compare verifying key bytes, not string [#1639](https://github.com/p2panda/p2panda/pull/1639)
+
 ## [0.8.2] - 25/11/2026
 
 ### Added
