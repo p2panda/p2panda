@@ -16,6 +16,7 @@ Highlights are marked with a pancake 🥞
 ### Fixed
 
 - core: Compare verifying key bytes, not string [#1639](https://github.com/p2panda/p2panda/pull/1639)
+- net: Stop the gossip receiver actor when its event stream ends, instead of polling the ended stream in a loop [#1644](https://github.com/p2panda/p2panda/pull/1644)
 
 ## [0.8.2] - 25/11/2026
 
