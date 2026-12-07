@@ -16,6 +16,7 @@ Highlights are marked with a pancake 🥞
 ### Fixed
 
 - core: Compare verifying key bytes, not string [#1639](https://github.com/p2panda/p2panda/pull/1639)
+- net: Start one sync session per node and topic, not one per topic the node holds [#1645](https://github.com/p2panda/p2panda/pull/1645)
 
 ## [0.8.2] - 25/11/2026
 

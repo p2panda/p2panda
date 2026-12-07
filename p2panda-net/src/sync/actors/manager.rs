@@ -6,7 +6,6 @@
 //! sub-systems.
 use std::collections::HashMap;
 use std::marker::PhantomData;
-use std::sync::Arc;
 
 use iroh::endpoint::{Connection, VarInt};
 use iroh::protocol::ProtocolHandler;
@@ -16,7 +15,7 @@ use p2panda_sync::protocols::{TopicHandshakeAcceptor, TopicHandshakeEvent, Topic
 use p2panda_sync::traits::Protocol;
 use ractor::thread_local::{ThreadLocalActor, ThreadLocalActorSpawner};
 use ractor::{ActorId, ActorProcessingErr, ActorRef, RpcReplyPort, SupervisionEvent};
-use tokio::sync::{RwLock, broadcast, mpsc, oneshot};
+use tokio::sync::{broadcast, mpsc, oneshot};
 use tokio::task::JoinHandle;
 use tracing::{debug, warn};
 
@@ -98,10 +97,6 @@ struct TopicManagers<M, E> {
 /// Mapping of topic to the regarding gossip overlays dealing with the membership handling.
 type GossipHandles = HashMap<Topic, (GossipHandle, JoinHandle<()>)>;
 
-/// Mapping between the "mixed" topic (key) used for gossip and it's "original" version (value)
-/// used by sync.
-type GossipTopicMap = Arc<RwLock<HashMap<Topic, Topic>>>;
-
 impl<M, E> Default for TopicManagers<M, E> {
     fn default() -> Self {
         Self {
@@ -124,7 +119,6 @@ where
     gossip_handles: GossipHandles,
     topic_managers: TopicManagers<S::Operation, S::Event>,
     sync_receivers: TopicManagerReceivers<S::Event>,
-    gossip_topics: GossipTopicMap,
     session_builder: S,
     thread_pool: ThreadLocalActorSpawner,
 }
@@ -180,8 +174,7 @@ where
         // (membership algorithms aiding sync protocols or ephemeral messaging gossip overlays),
         // we're defining a constant with which topics from the user will be mixed to derive a new
         // one.
-        let gossip_topic = derive_topic(topic, GOSSIP_TOPIC_MIX_VALUE);
-        self.gossip_topics.write().await.insert(gossip_topic, topic);
+        let gossip_topic = gossip_topic(topic);
 
         debug!(
             sync_topic = topic.fmt_short(),
@@ -201,7 +194,6 @@ where
         // whom we're running sync sessions with.
         let gossip_events_handle = {
             let myself = myself.clone();
-            let gossip_topics = self.gossip_topics.clone();
 
             tokio::spawn(async move {
                 loop {
@@ -221,17 +213,17 @@ where
                         }
                     };
 
-                    let Some(sync_topic) =
-                        gossip_topics.read().await.get(&topic_from_event).cloned()
-                    else {
+                    // The events stream carries every gossip overlay's events; this task only
+                    // handles its own topic's, or each topic would start sessions for all others.
+                    if topic_from_event != gossip_topic {
                         continue;
-                    };
+                    }
 
                     for node in nodes {
                         let message = if is_initiate {
-                            ToSyncManager::InitiateSync(sync_topic, node)
+                            ToSyncManager::InitiateSync(topic, node)
                         } else {
-                            ToSyncManager::EndSync(sync_topic, node)
+                            ToSyncManager::EndSync(topic, node)
                         };
 
                         if myself.send_message(message).is_err() {
@@ -295,7 +287,6 @@ where
             gossip,
             gossip_handles,
             topic_managers: sync_managers,
-            gossip_topics: Arc::default(),
             sync_receivers,
             session_builder,
             hooks,
@@ -638,6 +629,11 @@ where
 
         Ok(())
     }
+}
+
+/// The gossip overlay whose membership decides with whom a sync topic runs sessions.
+pub(crate) fn gossip_topic(topic: Topic) -> Topic {
+    derive_topic(topic, GOSSIP_TOPIC_MIX_VALUE)
 }
 
 /// Hash the concatenation of a topic with a given value to derive new topic.
