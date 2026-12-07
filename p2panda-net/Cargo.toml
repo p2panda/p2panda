@@ -94,6 +94,7 @@ tracing-subscriber = { workspace = true, features = ["env-filter"], optional = t
 
 [dev-dependencies]
 clap = { version = "4.5.54", features = ["derive"] }
+iroh = { version = "1.5.0", default-features = false, features = ["tls-ring", "test-utils"] }
 futures-test = { workspace = true }
 mock_instant = { workspace = true }
 p2panda-discovery = { workspace = true, default-features = true, features = ["test_utils"] }

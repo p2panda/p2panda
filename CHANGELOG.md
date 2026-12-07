@@ -12,6 +12,7 @@ Highlights are marked with a pancake 🥞
 ### Added
 
 - node: Define `EventDelivery` traits and types [#1608](https://github.com/p2panda/p2panda/pull/1608)
+- net, node: Configure a relay in full (its QUIC address discovery port, or none) and the certificate authorities trusted for relays [#PR](https://github.com/p2panda/p2panda/pull/PR)
 
 ### Fixed
 

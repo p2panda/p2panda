@@ -3,6 +3,7 @@
 use std::collections::HashMap;
 
 use iroh::endpoint::EndpointHooks;
+use iroh::tls::CaTlsConfig;
 use p2panda_core::SigningKey;
 use ractor::thread_local::{ThreadLocalActor, ThreadLocalActorSpawner};
 
@@ -17,7 +18,8 @@ pub struct Builder {
     network_id: Option<NetworkId>,
     signing_key: Option<SigningKey>,
     config: Option<IrohConfig>,
-    relays: HashMap<iroh::RelayUrl, Option<String>>,
+    relays: HashMap<iroh::RelayUrl, iroh::RelayConfig>,
+    ca_tls_config: Option<CaTlsConfig>,
     address_book: AddressBook,
     hooks: EndpointHooksList,
 }
@@ -29,6 +31,7 @@ impl Builder {
             signing_key: None,
             config: None,
             relays: HashMap::new(),
+            ca_tls_config: None,
             address_book,
             hooks: EndpointHooksList::new(),
         }
@@ -67,13 +70,30 @@ impl Builder {
     ///
     /// If no relay is given other nodes can only connect to us if a directly reachable IP address
     /// is available and known to them.
-    pub fn relay_url(mut self, url: iroh::RelayUrl) -> Self {
-        self.relays.insert(url, None);
+    pub fn relay_url(self, url: iroh::RelayUrl) -> Self {
+        self.relay(iroh::RelayConfig::from(url))
+    }
+
+    pub fn relay_url_with_token(self, url: iroh::RelayUrl, token: impl Into<String>) -> Self {
+        self.relay(iroh::RelayConfig::from(url).with_auth_token(token))
+    }
+
+    /// Adds an iroh relay server with its full configuration: its URL, the port of its QUIC
+    /// address discovery (`None` if it serves none), and an optional authorization token.
+    ///
+    /// A relay given by URL alone is assumed to serve QUIC address discovery on iroh's default
+    /// port, and iroh waits for that probe to answer or time out before it picks a home relay.
+    pub fn relay(mut self, config: iroh::RelayConfig) -> Self {
+        self.relays.insert(config.url.clone(), config);
         self
     }
 
-    pub fn relay_url_with_token(mut self, url: iroh::RelayUrl, token: impl Into<String>) -> Self {
-        self.relays.insert(url, Some(token.into()));
+    /// Sets the certificate authorities trusted for TLS connections to relays, in place of the
+    /// system's, for example to trust a relay with a self-signed certificate.
+    ///
+    /// See iroh's [`CaTlsConfig`] for the options.
+    pub fn ca_tls_config(mut self, ca_tls_config: CaTlsConfig) -> Self {
+        self.ca_tls_config = Some(ca_tls_config);
         self
     }
 
@@ -98,20 +118,14 @@ impl Builder {
         let signing_key = self.signing_key.unwrap_or_default();
         let config = self.config.unwrap_or_default();
 
-        let relay_map = self
-            .relays
-            .into_iter()
-            .map(|(url, token)| match token {
-                Some(token) => iroh::RelayConfig::from(url).with_auth_token(token),
-                None => iroh::RelayConfig::from(url),
-            })
-            .collect();
+        let relay_map = self.relays.into_values().collect();
 
         (
             network_id,
             signing_key,
             config,
             relay_map,
+            self.ca_tls_config,
             self.address_book,
             self.hooks,
         )
