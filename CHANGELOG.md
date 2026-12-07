@@ -17,6 +17,7 @@ Highlights are marked with a pancake 🥞
 ### Fixed
 
 - core: Compare verifying key bytes, not string [#1639](https://github.com/p2panda/p2panda/pull/1639)
+- store: Fix breaking ordering migration in database introduced in `v0.8.0` [#1642](https://github.com/p2panda/p2panda/pull/1642)
 
 ## [0.8.2] - 25/11/2026
 
