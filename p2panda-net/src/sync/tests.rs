@@ -20,7 +20,7 @@ use crate::address_book::AddressBook;
 use crate::addrs::NodeInfo;
 use crate::gossip::Gossip;
 use crate::iroh_endpoint::Endpoint;
-use crate::sync::actors::{SyncManager, ToSyncManager, ToTopicManager};
+use crate::sync::actors::{SyncManager, ToSyncManager, ToTopicManager, gossip_topic};
 use crate::sync::authoriser::SyncBlockList;
 use crate::sync::handle::{SyncHandle, SyncHandleError};
 use crate::sync::hooks::SyncHooksList;
@@ -31,6 +31,7 @@ const TEST_PROTOCOL_ID: [u8; 32] = [101; 32];
 
 struct FailingNode {
     args: ApplicationArguments,
+    address_book: AddressBook,
     sync_ref: ActorRef<ToSyncManager<DummySyncMessage, DummySyncEvent>>,
 }
 
@@ -80,7 +81,11 @@ impl FailingNode {
         .await
         .unwrap();
 
-        Self { args, sync_ref }
+        Self {
+            args,
+            address_book,
+            sync_ref,
+        }
     }
 
     pub fn node_id(&self) -> NodeId {
@@ -369,4 +374,73 @@ async fn subscriptions_start_from_now() {
     assert_eq!(subscription_2.next().await.unwrap().unwrap().session_id, 3);
 
     node.shutdown();
+}
+
+#[tokio::test]
+async fn no_duplicate_sessions_across_topics() {
+    setup_logging();
+
+    let topics: [Topic; 3] = [[3; 32].into(), [4; 32].into(), [5; 32].into()];
+
+    // Alice and Bob know each other's addresses and that both hold all three topics. Alice also
+    // knows Carol's address, but not her topics, so she only syncs with Carol when told to.
+    let mut bob = FailingNode::spawn(
+        random(),
+        vec![],
+        FailingSessionBuilder::new(SyncBehaviour::Wait),
+    )
+    .await;
+    let mut carol = FailingNode::spawn(
+        random(),
+        vec![],
+        FailingSessionBuilder::new(SyncBehaviour::Wait),
+    )
+    .await;
+    let mut alice = FailingNode::spawn(
+        random(),
+        vec![bob.args.node_info(), carol.args.node_info()],
+        FailingSessionBuilder::new(SyncBehaviour::Wait),
+    )
+    .await;
+    bob.address_book
+        .insert_node_info(alice.args.node_info())
+        .await
+        .unwrap();
+    for (node, other) in [(&alice, &bob), (&bob, &alice)] {
+        node.address_book
+            .set_topics(other.node_id(), topics.map(gossip_topic))
+            .await
+            .unwrap();
+    }
+
+    // All three nodes sync all three topics; Alice watches the first.
+    let mut handles = Vec::new();
+    for node in [&alice, &bob, &carol] {
+        for topic in topics {
+            let manager_ref = call!(node.sync_ref, ToSyncManager::Create, topic, true).unwrap();
+            handles.push(SyncHandle::new(topic, node.sync_ref.clone(), manager_ref));
+        }
+    }
+    let mut first_topic = handles[0].subscribe().await.unwrap();
+
+    // Alice and Bob each initiate one session with the other over the first topic.
+    for _ in 0..2 {
+        let session = first_topic.next().await.unwrap().unwrap();
+        assert_eq!(session.remote, bob.node_id());
+    }
+
+    // Session ids count up per topic, so the id of Alice's next session, with Carol, tells how many
+    // she started before it: two, not one per topic each node holds.
+    handles[0].initiate_session(carol.node_id());
+    let session_with_carol = loop {
+        let session = first_topic.next().await.unwrap().unwrap();
+        if session.remote == carol.node_id() {
+            break session;
+        }
+    };
+    assert_eq!(session_with_carol.session_id, 2);
+
+    alice.shutdown();
+    bob.shutdown();
+    carol.shutdown();
 }
