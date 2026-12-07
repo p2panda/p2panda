@@ -14,6 +14,10 @@ Highlights are marked with a pancake 🥞
 - net: Introduce a unified `IrohNetwork` API [#1609](https://github.com/p2panda/p2panda/pull/1609)
 - node: Define `EventDelivery` traits and types [#1608](https://github.com/p2panda/p2panda/pull/1608)
 
+### Changed
+
+- net: Subscribing to a new topic runs a discovery session at once with every reachable node in the address book, so nodes already known learn of the shared topic without waiting for a random walk [#1643](https://github.com/p2panda/p2panda/pull/1643)
+
 ### Fixed
 
 - core: Compare verifying key bytes, not string [#1639](https://github.com/p2panda/p2panda/pull/1639)
