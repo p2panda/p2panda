@@ -13,7 +13,8 @@ use std::time::Instant;
 use iroh::endpoint::QuicTransportConfig;
 use iroh::protocol::ProtocolHandler;
 use p2panda_discovery::DiscoveryResult;
-use p2panda_store::address_book::NodeInfo as _;
+use p2panda_store::SqliteStore;
+use p2panda_store::address_book::{AddressBookStore, NodeInfo as _};
 use ractor::concurrency::JoinHandle;
 use ractor::thread_local::{ThreadLocalActor, ThreadLocalActorSpawner};
 use ractor::{ActorId, ActorProcessingErr, ActorRef, RpcReplyPort, SupervisionEvent};
@@ -67,6 +68,11 @@ pub enum ToDiscoveryManager {
     /// will allow them to do their work faster and can be used to improve the user experience in
     /// moments where the application needs discovery.
     ResetWalkers,
+
+    /// Run a discovery session at once with every node we already know how to reach, outside the
+    /// random walk, so a topic we just subscribed to is compared with them right away instead of
+    /// whenever a walker happens to reach them.
+    CheckIn,
 
     /// Subscribe to system events.
     Events(RpcReplyPort<broadcast::Receiver<DiscoveryEvent>>),
@@ -135,6 +141,20 @@ impl DiscoveryManagerState {
         ));
     }
 
+    /// Nodes we know how to reach and which are not stale, other than ourselves.
+    pub async fn reachable_nodes(&self) -> Result<Vec<NodeId>, ActorProcessingErr> {
+        let store = self.address_book.store().await?;
+        let nodes =
+            <SqliteStore as AddressBookStore<NodeId, NodeInfo>>::all_node_infos(&store).await?;
+        Ok(nodes
+            .into_iter()
+            .filter(|node| {
+                node.node_id != self.my_node_id && node.transports.is_some() && !node.is_stale()
+            })
+            .map(|node| node.node_id)
+            .collect())
+    }
+
     /// Returns true if the given node is stale.
     pub async fn is_stale(&self, remote_node_id: NodeId) -> bool {
         let Ok(Some(node_info)) = self.address_book.node_info(remote_node_id).await else {
@@ -161,7 +181,8 @@ pub enum DiscoverySessionInfo {
     Initiated {
         remote_node_id: NodeId,
         session_id: DiscoverySessionId,
-        walker_ref: ActorRef<ToDiscoveryWalker>,
+        /// The walker that started this session, or none for a check-in.
+        walker_ref: Option<ActorRef<ToDiscoveryWalker>>,
         session_ref: ActorRef<ToDiscoverySession>,
         started_at: Instant,
         #[allow(unused)]
@@ -356,6 +377,11 @@ impl ThreadLocalActor for DiscoveryManager {
                                 if difference.is_empty() || !difference.is_subset(&event.value) {
                                     continue;
                                 }
+
+                                // Compare the new topics with the nodes we already know at once.
+                                if myself.send_message(ToDiscoveryManager::CheckIn).is_err() {
+                                    break;
+                                }
                             }
                             Some(event) = node_info_rx.recv() => {
                                 // Reset walkers if new transport info was set, ignore if we're
@@ -392,41 +418,12 @@ impl ThreadLocalActor for DiscoveryManager {
                     return Ok(());
                 }
 
-                let session_id = state.next_session_id();
-
-                let (session_ref, handle) = DiscoverySession::spawn_linked(
-                    None,
-                    DiscoverySessionArguments {
-                        my_node_id: state.my_node_id,
-                        remote_node_id,
-                        store: state.address_book.store().await?,
-                        endpoint: state.endpoint.clone(),
-                        manager_ref: myself.clone(),
-                        quic_transport_config: state.quic_transport_config.clone(),
-                        args: DiscoverySessionRole::Connect,
-                    },
-                    myself.clone().into(),
-                    state.pool.clone(),
-                )
-                .await?;
-
-                state.sessions.insert(
-                    session_ref.get_id(),
-                    DiscoverySessionInfo::Initiated {
-                        remote_node_id,
-                        session_id,
-                        session_ref,
-                        walker_ref,
-                        started_at: Instant::now(),
-                        handle,
-                    },
-                );
-
-                // Inform subscribers about this discovery "system" event.
-                let _ = state.events_tx.send(DiscoveryEvent::SessionStarted {
-                    role: SessionRole::Initiated,
-                    remote_node_id,
-                });
+                initiate_session(&myself, state, remote_node_id, Some(walker_ref)).await?;
+            }
+            ToDiscoveryManager::CheckIn => {
+                for remote_node_id in state.reachable_nodes().await? {
+                    initiate_session(&myself, state, remote_node_id, None).await?;
+                }
             }
             ToDiscoveryManager::AcceptSession(remote_node_id, connection) => {
                 // TODO: Have a max. of concurrently running discovery sessions.
@@ -487,7 +484,11 @@ impl ThreadLocalActor for DiscoveryManager {
                     insert_address_book(state, discovery_result.clone()).await;
                 state.metrics.newly_learned_transport_infos += newly_learned_transport_infos;
 
-                if let DiscoverySessionInfo::Initiated { ref walker_ref, .. } = session_info {
+                if let DiscoverySessionInfo::Initiated {
+                    walker_ref: Some(ref walker_ref),
+                    ..
+                } = session_info
+                {
                     // Continue random walk.
                     state.next_walk_step(
                         walker_ref.clone(),
@@ -532,7 +533,11 @@ impl ThreadLocalActor for DiscoveryManager {
                     "failed discovery session: {err:#}"
                 );
 
-                if let DiscoverySessionInfo::Initiated { ref walker_ref, .. } = session_info {
+                if let DiscoverySessionInfo::Initiated {
+                    walker_ref: Some(ref walker_ref),
+                    ..
+                } = session_info
+                {
                     // Continue random walk.
                     state.repeat_last_walk_step(walker_ref.clone());
                 }
@@ -603,6 +608,52 @@ impl ThreadLocalActor for DiscoveryManager {
 
         Ok(())
     }
+}
+
+/// Start a discovery session with a remote node, for a walker's step or for a check-in.
+async fn initiate_session(
+    myself: &ActorRef<ToDiscoveryManager>,
+    state: &mut DiscoveryManagerState,
+    remote_node_id: NodeId,
+    walker_ref: Option<ActorRef<ToDiscoveryWalker>>,
+) -> Result<(), ActorProcessingErr> {
+    let session_id = state.next_session_id();
+
+    let (session_ref, handle) = DiscoverySession::spawn_linked(
+        None,
+        DiscoverySessionArguments {
+            my_node_id: state.my_node_id,
+            remote_node_id,
+            store: state.address_book.store().await?,
+            endpoint: state.endpoint.clone(),
+            manager_ref: myself.clone(),
+            quic_transport_config: state.quic_transport_config.clone(),
+            args: DiscoverySessionRole::Connect,
+        },
+        myself.clone().into(),
+        state.pool.clone(),
+    )
+    .await?;
+
+    state.sessions.insert(
+        session_ref.get_id(),
+        DiscoverySessionInfo::Initiated {
+            remote_node_id,
+            session_id,
+            session_ref,
+            walker_ref,
+            started_at: Instant::now(),
+            handle,
+        },
+    );
+
+    // Inform subscribers about this discovery "system" event.
+    let _ = state.events_tx.send(DiscoveryEvent::SessionStarted {
+        role: SessionRole::Initiated,
+        remote_node_id,
+    });
+
+    Ok(())
 }
 
 /// Populates the address book with results from discovery session and returns number of newly

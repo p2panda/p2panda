@@ -1,10 +1,15 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
+use std::time::Duration;
+
+use p2panda_core::Topic;
 use p2panda_core::test_utils::setup_logging;
 use tokio::task::JoinHandle;
+use tokio::time::timeout;
 
-use crate::discovery::{DiscoveryEvent, SessionRole};
-use crate::test_utils::TestNode;
+use crate::NodeId;
+use crate::discovery::{DiscoveryConfig, DiscoveryEvent, SessionRole};
+use crate::test_utils::{TestNode, test_args_from_seed};
 
 async fn session_ended_handle(node: &TestNode) -> JoinHandle<()> {
     let mut events = node.discovery.events().await.unwrap();
@@ -52,4 +57,64 @@ async fn smoke_test() {
     // Alice should now be in the address book of Bob.
     let result = bob.address_book.node_info(alice.node_id()).await.unwrap();
     assert!(result.is_some());
+}
+
+/// A node whose discovery runs no random walkers, so it starts no discovery session on its own.
+async fn without_walkers(seed: [u8; 32]) -> TestNode {
+    let mut args = test_args_from_seed(seed);
+    args.discovery_config = DiscoveryConfig {
+        random_walkers_count: 0,
+        ..DiscoveryConfig::default()
+    };
+    TestNode::spawn_with_args(args, None).await
+}
+
+/// Wait until the node's address book lists the other node as interested in the topic.
+async fn learns_interest(node: &TestNode, other: NodeId, topic: Topic) {
+    let mut interested = node.address_book.watch_topic(topic, false).await.unwrap();
+    while let Some(update) = interested.recv().await {
+        if update.value.contains(&other) {
+            return;
+        }
+    }
+}
+
+#[tokio::test]
+async fn subscribing_to_a_topic_checks_in_with_known_nodes() {
+    setup_logging();
+
+    // Alice and Bob know each other's addresses, as after an earlier discovery session or a
+    // shared topic, but neither runs random walkers.
+    let mut alice = without_walkers([20; 32]).await;
+    let mut bob = without_walkers([21; 32]).await;
+    alice
+        .address_book
+        .insert_node_info(bob.node_info())
+        .await
+        .unwrap();
+    bob.address_book
+        .insert_node_info(alice.node_info())
+        .await
+        .unwrap();
+
+    // Alice is interested in a topic, then Bob subscribes to it too.
+    let topic: Topic = [1; 32].into();
+    alice
+        .address_book
+        .add_topic(alice.node_id(), topic)
+        .await
+        .unwrap();
+    bob.address_book
+        .add_topic(bob.node_id(), topic)
+        .await
+        .unwrap();
+
+    // Bob compares his new topic with Alice at once, and both learn they share it.
+    let wait = Duration::from_secs(5);
+    timeout(wait, learns_interest(&bob, alice.node_id(), topic))
+        .await
+        .expect("bob learns alice is interested in the topic");
+    timeout(wait, learns_interest(&alice, bob.node_id(), topic))
+        .await
+        .expect("alice learns bob is interested in the topic");
 }
