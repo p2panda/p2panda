@@ -9,6 +9,8 @@ Highlights are marked with a pancake 🥞
 
 ## Unreleased
 
+## [0.8.3] - 8/12/2026
+
 ### Added
 
 - net: Introduce a unified `IrohNetwork` API [#1609](https://github.com/p2panda/p2panda/pull/1609)
@@ -476,7 +478,8 @@ Highlights are marked with a pancake 🥞
 
 Version `v0.1.0` represents the first release of the new p2panda stack! You can find out more details by reading our [blog](https://p2panda.org/2024/12/06/p2panda-release.html).
 
-[unreleased]: https://github.com/p2panda/p2panda/compare/v0.8.2...HEAD
+[unreleased]: https://github.com/p2panda/p2panda/compare/v0.8.3...HEAD
+[0.8.3]: https://github.com/p2panda/p2panda/compare/v0.8.2...v0.8.3
 [0.8.2]: https://github.com/p2panda/p2panda/compare/v0.8.1...v0.8.2
 [0.8.1]: https://github.com/p2panda/p2panda/compare/v0.8.0...v0.8.1
 [0.8.0]: https://github.com/p2panda/p2panda/compare/v0.7.1...v0.8.0
