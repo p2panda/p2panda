@@ -14,6 +14,10 @@ Highlights are marked with a pancake 🥞
 - net: Introduce a unified `IrohNetwork` API [#1609](https://github.com/p2panda/p2panda/pull/1609)
 - node: Define `EventDelivery` traits and types [#1608](https://github.com/p2panda/p2panda/pull/1608)
 
+### Changed
+
+- net: Use iroh v1.6.0 [#1647](https://github.com/p2panda/p2panda/pull/1647)
+
 ### Fixed
 
 - core: Compare verifying key bytes, not string [#1639](https://github.com/p2panda/p2panda/pull/1639)
