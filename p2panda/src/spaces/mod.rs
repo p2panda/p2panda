@@ -50,7 +50,7 @@ pub fn spaces_manager(
     store: SqliteStore,
     config: Config,
 ) -> Result<SpacesManager, SpacesManagerError> {
-    use p2panda_encryption::Rng;
+    use p2panda_core::rng::Rng;
 
     use crate::spaces::types::SpacesManager;
 
