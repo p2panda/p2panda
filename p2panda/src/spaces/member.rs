@@ -336,6 +336,7 @@ async fn renew_expired_key_bundle(
 mod tests {
     use std::time::Duration;
 
+    use p2panda_core::rng::Rng;
     use p2panda_core::test_utils::setup_logging;
     use p2panda_core::{Topic, VerifyingKey};
     use p2panda_spaces::Config;
@@ -373,6 +374,7 @@ mod tests {
                 credentials.clone(),
                 store.clone(),
                 Config::default(),
+                Rng::default(),
             )
             .unwrap()
         };
@@ -410,6 +412,7 @@ mod tests {
                     pre_key_lifetime: Duration::from_millis(2000),
                     pre_key_rotate_after: Duration::from_millis(1000),
                 },
+                Rng::default(),
             )
             .unwrap()
         };
