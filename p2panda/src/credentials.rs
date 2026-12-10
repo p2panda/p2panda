@@ -2,9 +2,9 @@
 
 use std::sync::Arc;
 
-use p2panda_core::identity::{SIGNING_KEY_LEN, Signer};
+use p2panda_core::identity::Signer;
 use p2panda_core::{SigningKey, VerifyingKey};
-use rand::Rng;
+use rand::CryptoRng;
 use rand::rand_core::UnwrapErr;
 use rand::rngs::SysRng;
 use serde::{Deserialize, Serialize};
@@ -31,9 +31,6 @@ struct Inner {
     identity_secret_key: SecretKey,
 }
 
-// TODO: This currently uses test_utils in p2panda-encryption to allow low-level access like this.
-// Ideally we should a) use rand::Rng trait instead of a concrete type in p2panda-encryption and b)
-// make p2panda-core use the latest version of rand.
 impl Credentials {
     /// Generate fresh signing and identity keys with your operating system's random number
     /// generator.
@@ -47,13 +44,8 @@ impl Credentials {
     /// never use p2panda Spaces or if you need to upgrade from a previous version only using
     /// regular topic streams (unencrypted) into spaces streams (encrypted).
     pub fn from_signing_key(signing_key: SigningKey) -> Self {
-        let mut rng = UnwrapErr(SysRng);
-
-        let identity_secret_key = SecretKey::from_bytes({
-            let mut bytes = [0; SECRET_KEY_SIZE];
-            rng.fill_bytes(&mut bytes);
-            bytes
-        });
+        let mut csprng = UnwrapErr(SysRng);
+        let identity_secret_key = SecretKey::from_rng(&mut csprng);
 
         Self::from_parts(signing_key, identity_secret_key)
     }
@@ -72,18 +64,9 @@ impl Credentials {
     }
 
     /// Generate fresh signing and identity keys given a custom random number generator.
-    pub fn from_rng<R: Rng>(rng: &mut R) -> Self {
-        let signing_key = SigningKey::from({
-            let mut bytes = [0; SIGNING_KEY_LEN];
-            rng.fill_bytes(&mut bytes);
-            bytes
-        });
-
-        let identity_secret_key = SecretKey::from_bytes({
-            let mut bytes = [0; SECRET_KEY_SIZE];
-            rng.fill_bytes(&mut bytes);
-            bytes
-        });
+    pub fn from_rng<R: CryptoRng + ?Sized>(csprng: &mut R) -> Self {
+        let signing_key = SigningKey::from_rng(csprng);
+        let identity_secret_key = SecretKey::from_rng(csprng);
 
         Self::from_parts(signing_key, identity_secret_key)
     }
