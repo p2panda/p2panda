@@ -2,6 +2,7 @@
 
 #[cfg(test)]
 use mock_instant::thread_local::Instant;
+use p2panda_core::rng::Rng;
 use std::collections::HashMap;
 use std::error::Error as StdError;
 use std::fmt::Debug;
@@ -17,7 +18,6 @@ use p2panda_store::address_book::NodeInfo as _;
 use ractor::concurrency::JoinHandle;
 use ractor::thread_local::{ThreadLocalActor, ThreadLocalActorSpawner};
 use ractor::{ActorId, ActorProcessingErr, ActorRef, RpcReplyPort, SupervisionEvent};
-use rand_chacha::ChaCha20Rng;
 use tokio::sync::{Notify, broadcast};
 use tracing::{debug, warn};
 
@@ -79,6 +79,7 @@ pub struct DiscoveryManagerState {
     my_node_id: NodeId,
     address_book: AddressBook,
     endpoint: Endpoint,
+    rng: Rng,
     pool: ThreadLocalActorSpawner,
     next_session_id: DiscoverySessionId,
     sessions: HashMap<ActorId, DiscoverySessionInfo>,
@@ -216,7 +217,7 @@ pub struct WalkerInfo {
     handle: JoinHandle<()>,
 }
 
-pub type DiscoveryManagerArgs = (DiscoveryConfig, ChaCha20Rng, AddressBook, Endpoint);
+pub type DiscoveryManagerArgs = (DiscoveryConfig, Rng, AddressBook, Endpoint);
 
 #[derive(Debug, Default)]
 pub struct DiscoveryManager;
@@ -290,6 +291,7 @@ impl ThreadLocalActor for DiscoveryManager {
             address_book,
             endpoint,
             pool,
+            rng,
             next_session_id: 0,
             sessions: HashMap::new(),
             walkers,
@@ -400,6 +402,7 @@ impl ThreadLocalActor for DiscoveryManager {
                         my_node_id: state.my_node_id,
                         remote_node_id,
                         store: state.address_book.store().await?,
+                        rng: state.rng.clone(),
                         endpoint: state.endpoint.clone(),
                         manager_ref: myself.clone(),
                         quic_transport_config: state.quic_transport_config.clone(),
@@ -438,6 +441,7 @@ impl ThreadLocalActor for DiscoveryManager {
                         my_node_id: state.my_node_id,
                         remote_node_id,
                         store: state.address_book.store().await?,
+                        rng: state.rng.clone(),
                         endpoint: state.endpoint.clone(),
                         manager_ref: myself.clone(),
                         quic_transport_config: state.quic_transport_config.clone(),

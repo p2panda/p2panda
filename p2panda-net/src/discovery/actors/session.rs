@@ -5,6 +5,7 @@ use std::fmt::Debug;
 
 use iroh::endpoint::QuicTransportConfig;
 use p2panda_core::Topic;
+use p2panda_core::rng::Rng;
 use p2panda_discovery::psi_hash::{PsiHashDiscoveryProtocol, PsiHashMessage};
 use p2panda_discovery::traits::{self, DiscoveryProtocol as _};
 use p2panda_store::SqliteStore;
@@ -31,6 +32,7 @@ pub struct DiscoverySessionArguments {
     pub my_node_id: NodeId,
     pub remote_node_id: NodeId,
     pub store: SqliteStore,
+    pub rng: Rng,
     pub endpoint: Endpoint,
     pub manager_ref: ActorRef<ToDiscoveryManager>,
     pub quic_transport_config: QuicTransportConfig,
@@ -86,6 +88,7 @@ impl ThreadLocalActor for DiscoverySession {
             my_node_id,
             remote_node_id,
             store,
+            mut rng,
             endpoint,
             manager_ref,
             quic_transport_config,
@@ -122,6 +125,7 @@ impl ThreadLocalActor for DiscoverySession {
         let protocol = PsiHashDiscoveryProtocol::<SqliteStore, _, NodeId, NodeInfo>::new(
             store.clone(),
             LocalTopicsProvider { store, my_node_id },
+            &mut rng,
             my_node_id,
             remote_node_id,
         );
