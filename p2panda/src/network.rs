@@ -38,6 +38,7 @@ impl Network {
     pub async fn spawn(
         config: NetworkConfig,
         signing_key: SigningKey,
+        mut rng: Rng,
         store: SqliteStore,
         sync_block_list: SyncBlockList,
     ) -> Result<Self, NetworkError> {
@@ -72,8 +73,6 @@ impl Network {
             }
             MdnsDiscoveryMode::Disabled => None,
         };
-
-        let mut rng = Rng::default();
 
         let discovery = Discovery::builder(address_book.clone(), endpoint.clone())
             .config(config.discovery)

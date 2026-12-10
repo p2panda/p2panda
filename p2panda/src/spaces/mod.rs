@@ -14,6 +14,7 @@ use std::collections::HashMap;
 
 use p2panda_auth::Access;
 use p2panda_core::Topic;
+use p2panda_core::rng::Rng;
 use p2panda_spaces::Config;
 use p2panda_store::SqliteStore;
 
@@ -49,12 +50,10 @@ pub fn spaces_manager(
     credentials: Credentials,
     store: SqliteStore,
     config: Config,
+    rng: Rng,
 ) -> Result<SpacesManager, SpacesManagerError> {
-    use p2panda_core::rng::Rng;
-
     use crate::spaces::types::SpacesManager;
 
-    let rng = Rng::default();
     let spaces_store = SpacesStore::new(store.clone());
 
     SpacesManager::new_with_config(spaces_store, forge, (&credentials).into(), config, rng)
