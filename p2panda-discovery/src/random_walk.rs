@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
-use std::collections::HashSet;
-use std::hash::Hash as StdHash;
+use std::collections::BTreeSet;
 use std::marker::PhantomData;
 
 use p2panda_store::address_book::{AddressBookStore, NodeInfo};
@@ -54,15 +53,16 @@ pub struct RandomWalker<R, S, ID, N> {
 }
 
 struct RandomWalkerState<ID> {
-    unvisited: HashSet<ID>,
-    visited: HashSet<ID>,
+    // Ordered set to sample from it deterministically with a seeded rng.
+    unvisited: BTreeSet<ID>,
+    visited: BTreeSet<ID>,
 }
 
 impl<ID> Default for RandomWalkerState<ID> {
     fn default() -> Self {
         Self {
-            unvisited: HashSet::new(),
-            visited: HashSet::new(),
+            unvisited: BTreeSet::new(),
+            visited: BTreeSet::new(),
         }
     }
 }
@@ -71,7 +71,7 @@ impl<R, S, ID, N> RandomWalker<R, S, ID, N>
 where
     R: Rng,
     S: AddressBookStore<ID, N>,
-    ID: Clone + Eq + StdHash,
+    ID: Clone + Ord,
     N: NodeInfo<ID>,
 {
     pub fn new(my_id: ID, store: S, rng: R) -> Self {
@@ -109,7 +109,7 @@ where
             let mut state = self.state.write().await;
             state.unvisited.extend(all_nodes);
             // Mark ourselves as "visited".
-            state.visited = HashSet::from([self.my_id.clone()]);
+            state.visited = BTreeSet::from([self.my_id.clone()]);
         }
         Ok(())
     }
@@ -191,7 +191,7 @@ impl<R, S, ID, N> DiscoveryStrategy<ID, N> for RandomWalker<R, S, ID, N>
 where
     R: Rng,
     S: AddressBookStore<ID, N>,
-    ID: Clone + Eq + StdHash,
+    ID: Clone + Ord,
     N: NodeInfo<ID>,
 {
     type Error = RandomWalkError<S, ID, N>;
