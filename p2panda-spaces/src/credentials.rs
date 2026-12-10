@@ -2,7 +2,7 @@
 
 use p2panda_core::{SigningKey, VerifyingKey};
 use p2panda_encryption::crypto::x25519::SecretKey;
-use p2panda_encryption::{Rng, RngError};
+use rand::CryptoRng;
 use serde::{Deserialize, Serialize};
 
 /// A member's private key and identity secret.
@@ -22,13 +22,14 @@ pub struct Credentials {
 }
 
 impl Credentials {
-    pub fn from_rng(rng: &Rng) -> Result<Self, RngError> {
-        let signing_key = SigningKey::from_bytes(&rng.random_array()?);
-        let identity_secret = SecretKey::from_rng(rng)?;
-        Ok(Self {
+    pub fn from_rng<R: CryptoRng + ?Sized>(mut csprng: &mut R) -> Self {
+        let signing_key = SigningKey::from_rng(&mut csprng);
+        let identity_secret = SecretKey::from_rng(&mut csprng);
+
+        Self {
             signing_key,
             identity_secret,
-        })
+        }
     }
 
     pub fn from_keys(signing_key: SigningKey, identity_secret: SecretKey) -> Self {

@@ -7,12 +7,12 @@ use std::sync::Arc;
 
 use p2panda_auth::Access;
 use p2panda_auth::traits::{Conditions, Operation};
+use p2panda_core::rng::Rng;
 use p2panda_core::traits::{Digest, Provenance, ShortFormat};
 use p2panda_core::{Hash, SigningKey, VerifyingKey};
 use p2panda_encryption::key_bundle::LongTermKeyBundle;
 use p2panda_encryption::key_registry::{KeyRegistry, KeyRegistryError};
 use p2panda_encryption::traits::PreKeyRegistry;
-use p2panda_encryption::{Rng, RngError};
 use p2panda_store::Transaction;
 use p2panda_store::groups::GroupsStore;
 use p2panda_store::key_registry::KeyRegistryStore;
@@ -185,7 +185,7 @@ where
 
         // Generate random group id.
         let group_id: GroupId = {
-            let signing_key = SigningKey::from_bytes(&tx.ctx.rng.random_array()?);
+            let signing_key = SigningKey::from_bytes(&tx.ctx.rng.random_array());
             signing_key.verifying_key()
         };
 
@@ -876,9 +876,6 @@ where
 
     #[error("unexpected message variant, expected auth {0}")]
     IncorrectMessageVariant(Hash),
-
-    #[error(transparent)]
-    Rng(#[from] RngError),
 
     #[error(transparent)]
     State(#[from] StateError),

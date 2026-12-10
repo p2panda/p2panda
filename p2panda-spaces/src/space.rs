@@ -8,12 +8,12 @@ use p2panda_auth::Access;
 use p2panda_auth::group::GroupMember;
 use p2panda_auth::traits::{Conditions, Operation};
 use p2panda_auth::validation::{VerifyClaimedWriteError, verify_claimed_write_access};
+use p2panda_core::rng::Rng;
 use p2panda_core::traits::{Digest, ShortFormat};
 use p2panda_core::{SigningKey, VerifyingKey};
 use p2panda_encryption::key_manager::KeyManagerState;
 use p2panda_encryption::key_registry::KeyRegistryState;
 use p2panda_encryption::traits::GroupMessage;
-use p2panda_encryption::{Rng, RngError};
 use p2panda_store::Transaction;
 use p2panda_store::groups::GroupsStore;
 use p2panda_store::key_registry::KeyRegistryStore;
@@ -135,7 +135,7 @@ where
 
         // Generate random group id.
         let group_id: VerifyingKey = {
-            let signing_key = SigningKey::from_bytes(&ctx.rng.random_array()?);
+            let signing_key = SigningKey::from_bytes(&ctx.rng.random_array());
             signing_key.verifying_key()
         };
 
@@ -991,9 +991,6 @@ where
     F: Forge<C>,
     C: Conditions,
 {
-    #[error(transparent)]
-    Rng(#[from] RngError),
-
     #[error(transparent)]
     AuthGroup(#[from] AuthGroupError),
 

@@ -4,7 +4,7 @@ mod forge;
 
 use std::borrow::Borrow;
 
-use p2panda_encryption::Rng;
+use p2panda_core::rng::Rng;
 use p2panda_store::operations::OperationStore;
 use p2panda_store::spaces::SqliteSpacesStore;
 use p2panda_store::{SqliteError, SqliteStore, tx_unwrap};
@@ -46,8 +46,8 @@ pub struct TestPeer {
 
 impl TestPeer {
     pub async fn new(peer_id: TestPeerId) -> Self {
-        let rng = Rng::from_seed([peer_id; 32]);
-        let credentials = Credentials::from_rng(&rng).unwrap();
+        let mut rng = Rng::from_seed([peer_id; 32]);
+        let credentials = Credentials::from_rng(&mut rng);
         let config = Config::default();
         Self::new_with_config(peer_id, credentials, config, rng).await
     }

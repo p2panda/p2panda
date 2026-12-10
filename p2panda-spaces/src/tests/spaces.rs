@@ -8,9 +8,9 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use p2panda_auth::Access;
 use p2panda_auth::group::GroupMember;
+use p2panda_core::rng::Rng;
 use p2panda_core::test_utils::setup_logging;
 use p2panda_core::traits::Digest;
-use p2panda_encryption::Rng;
 use p2panda_encryption::crypto::x25519::SecretKey;
 use p2panda_encryption::data_scheme::DirectMessage;
 use p2panda_encryption::key_bundle::{Lifetime, LongTermKeyBundle, PreKey};
@@ -1800,7 +1800,7 @@ async fn add_expired_member_to_group() {
 
     // Create key bundle which expires in 2 seconds.
     let expired_bob = {
-        let rng = Rng::from_seed([2; 32]);
+        let mut rng = Rng::from_seed([2; 32]);
 
         let now = SystemTime::now()
             .duration_since(UNIX_EPOCH)
@@ -1808,7 +1808,7 @@ async fn add_expired_member_to_group() {
             .as_secs();
 
         // Generate pre-key & sign it.
-        let prekey_secret = SecretKey::from_rng(&rng).unwrap();
+        let prekey_secret = SecretKey::from_rng(&mut rng);
         let prekey = PreKey::new(
             prekey_secret.verifying_key().unwrap(),
             Lifetime::from_range(now - 60, now + 2),
@@ -1853,7 +1853,7 @@ async fn process_operation_from_expired_member() {
 
     // Create key bundle which expires in 2 seconds.
     let expired_bob = {
-        let rng = Rng::from_seed([2; 32]);
+        let mut rng = Rng::from_seed([2; 32]);
 
         let now = SystemTime::now()
             .duration_since(UNIX_EPOCH)
@@ -1861,7 +1861,7 @@ async fn process_operation_from_expired_member() {
             .as_secs();
 
         // Generate pre-key & sign it.
-        let prekey_secret = SecretKey::from_rng(&rng).unwrap();
+        let prekey_secret = SecretKey::from_rng(&mut rng);
         let prekey = PreKey::new(
             prekey_secret.verifying_key().unwrap(),
             Lifetime::from_range(now - 60, now + 2),
