@@ -251,11 +251,10 @@ mod tests {
     use std::collections::{HashMap, HashSet};
 
     use p2panda_core::SigningKey;
+    use p2panda_core::rng::Rng;
     use p2panda_store::address_book::AddressBookStore;
     use p2panda_store::address_book::test_utils::{TestNodeId, TestNodeInfo};
     use p2panda_store::{SqliteStore, tx_unwrap};
-    use rand::SeedableRng;
-    use rand_chacha::ChaCha20Rng;
 
     use crate::traits::{DiscoveryResult, DiscoveryStrategy};
 
@@ -263,10 +262,12 @@ mod tests {
 
     #[tokio::test]
     async fn explore_full_graph() {
+        let mut rng = Rng::from_seed([1; 32]);
+
         let node_ids = {
             let mut map = Vec::with_capacity(9);
             for _ in 0..9 {
-                map.push(SigningKey::generate().verifying_key());
+                map.push(SigningKey::from_rng(&mut rng).verifying_key());
             }
             map
         };
@@ -296,7 +297,6 @@ mod tests {
             (node_ids[8], vec![]),
         ]);
 
-        let rng = ChaCha20Rng::from_seed([1; 32]);
         let store = SqliteStore::temporary().await;
 
         tx_unwrap!(store, {
@@ -335,13 +335,13 @@ mod tests {
         // This test checks if the random walker is correctly marking nodes as "visited".
         const NUM_NODES: usize = 32;
 
-        let rng = ChaCha20Rng::from_seed([1; 32]);
+        let mut rng = Rng::from_seed([1; 32]);
         let store = SqliteStore::temporary().await;
 
         let node_ids = {
             let mut map = Vec::with_capacity(NUM_NODES);
             for _ in 0..NUM_NODES {
-                map.push(SigningKey::generate().verifying_key());
+                map.push(SigningKey::from_rng(&mut rng).verifying_key());
             }
             map
         };
@@ -395,10 +395,10 @@ mod tests {
 
     #[tokio::test]
     async fn never_yield_own_node_info() {
-        let rng = ChaCha20Rng::from_seed([1; 32]);
+        let mut rng = Rng::from_seed([1; 32]);
         let store = SqliteStore::temporary().await;
 
-        let node_id = SigningKey::generate().verifying_key();
+        let node_id = SigningKey::from_rng(&mut rng).verifying_key();
 
         tx_unwrap!(store, {
             store

@@ -6,11 +6,10 @@ use std::sync::Arc;
 use futures_channel::mpsc;
 use futures_util::StreamExt;
 use p2panda_core::SigningKey;
+use p2panda_core::rng::Rng;
 use p2panda_store::address_book::AddressBookStore;
 use p2panda_store::address_book::test_utils::{TestNodeId, TestNodeInfo, TestTransportInfo};
 use p2panda_store::{SqliteStore, tx_unwrap};
-use rand::SeedableRng;
-use rand_chacha::ChaCha20Rng;
 use tokio::sync::RwLock;
 use tokio::task::{JoinSet, LocalSet};
 
@@ -23,7 +22,7 @@ use crate::traits::{DiscoveryProtocol, DiscoveryStrategy};
 struct TestWalker {
     #[allow(unused)]
     id: usize,
-    strategy: RandomWalker<ChaCha20Rng, SqliteStore, TestNodeId, TestNodeInfo>,
+    strategy: RandomWalker<Rng, SqliteStore, TestNodeId, TestNodeInfo>,
     previous_result: Option<DiscoveryResult<TestNodeId, TestNodeInfo>>,
 }
 
@@ -44,7 +43,7 @@ struct TestNode {
 }
 
 impl TestNode {
-    pub async fn new(id: TestNodeId, walkers_num: usize, rng: ChaCha20Rng) -> Self {
+    pub async fn new(id: TestNodeId, walkers_num: usize, mut rng: Rng) -> Self {
         let store = SqliteStore::temporary().await;
 
         let mut subscription = TestSubscription::default();
@@ -64,9 +63,10 @@ impl TestNode {
         let walkers = {
             let mut result = Vec::new();
             for walker_id in 0..walkers_num {
+                let new_rng = Rng::from_rng(&mut rng);
                 result.push(TestWalker {
                     id: walker_id,
-                    strategy: RandomWalker::new(id, store.clone(), rng.clone()),
+                    strategy: RandomWalker::new(id, store.clone(), new_rng),
                     previous_result: None,
                 });
             }
@@ -165,7 +165,7 @@ async fn peer_discovery_in_network() {
     const NUM_WALKERS: usize = 4;
     const MAX_RUNS: usize = 10;
 
-    let mut rng = ChaCha20Rng::from_seed([1; 32]);
+    let mut rng = Rng::from_seed([1; 32]);
     let local = LocalSet::new();
 
     let handle = local.run_until(async move {
@@ -175,15 +175,14 @@ async fn peer_discovery_in_network() {
         let nodes = {
             let mut result = HashMap::new();
             for idx in 0..NUM_NODES {
-                let id = SigningKey::generate().verifying_key();
+                let id = SigningKey::from_rng(&mut rng).verifying_key();
+                let new_rng = Rng::from_rng(&mut rng);
 
                 nodes_id_map.insert(id, idx);
 
                 result.insert(
                     idx,
-                    Arc::new(RwLock::new(
-                        TestNode::new(id, NUM_WALKERS, rng.clone()).await,
-                    )),
+                    Arc::new(RwLock::new(TestNode::new(id, NUM_WALKERS, new_rng).await)),
                 );
             }
             result
@@ -224,6 +223,7 @@ async fn peer_discovery_in_network() {
                 let nodes = nodes.clone();
                 let nodes_id_map = nodes_id_map.clone();
                 let mut walker_runs = 0;
+                let mut next_rng = Rng::from_rng(&mut rng);
 
                 set.spawn_local(async move {
                     loop {
@@ -246,6 +246,7 @@ async fn peer_discovery_in_network() {
                             let alice_protocol = PsiHashDiscoveryProtocol::new(
                                 my_node.store.clone(),
                                 my_node.subscription.clone(),
+                                &mut next_rng,
                                 my_node.id,
                                 remote_id,
                             );
@@ -253,6 +254,7 @@ async fn peer_discovery_in_network() {
                             let bob_protocol = PsiHashDiscoveryProtocol::new(
                                 remote_node.store.clone(),
                                 remote_node.subscription.clone(),
+                                &mut next_rng,
                                 remote_node.id,
                                 my_node.id,
                             );
