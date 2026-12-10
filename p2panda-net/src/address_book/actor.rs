@@ -421,13 +421,9 @@ mod tests {
         assert!(!result.unwrap());
 
         // Bootstrap should be set to "true", as node info was still overwritten.
-        let result = call!(
-            actor,
-            ToAddressBookActor::NodeInfo,
-            args.verifying_key
-        )
-        .unwrap()
-        .expect("node info exists in store");
+        let result = call!(actor, ToAddressBookActor::NodeInfo, args.verifying_key)
+            .unwrap()
+            .expect("node info exists in store");
         assert!(result.bootstrap);
         assert!(result.transports().is_none());
 
@@ -479,13 +475,9 @@ mod tests {
         assert!(result.is_ok());
 
         // Even after insertion of new transport info, the "local" bootstrap config is still true.
-        let result = call!(
-            actor,
-            ToAddressBookActor::NodeInfo,
-            args.verifying_key
-        )
-        .unwrap()
-        .expect("node info exists in store");
+        let result = call!(actor, ToAddressBookActor::NodeInfo, args.verifying_key)
+            .unwrap()
+            .expect("node info exists in store");
         assert!(result.bootstrap);
 
         // Transport info was set.

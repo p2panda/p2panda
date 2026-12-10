@@ -86,9 +86,10 @@ mod group_events {
                 inner: InnerGroupEvent::Created { .. },
                 ..
             }) = penguin_system_rx.next().await
-                && group_id == device_group.id() {
-                    break;
-                };
+                && group_id == device_group.id()
+            {
+                break;
+            };
         }
 
         // Panda receives the device group event on their system stream.
@@ -98,9 +99,10 @@ mod group_events {
                 inner: InnerGroupEvent::Created { .. },
                 ..
             }) = panda_system_rx.next().await
-                && group_id == device_group.id() {
-                    break;
-                };
+                && group_id == device_group.id()
+            {
+                break;
+            };
         }
     }
 
@@ -262,15 +264,16 @@ mod group_events {
                     },
                 ..
             }) = team_group_mobile_rx.next().await
-                && device_group_id == device_group.id() {
-                    // The team group is not yet created so the device group is not yet considered
-                    // a member.
-                    assert!(!actors.contains_key(&device_group_id));
-                    // For the same reason both penguin devices are not members yet.
-                    assert!(!members.contains_key(&penguin_laptop.id()));
-                    assert!(!members.contains_key(&penguin_mobile.id()));
-                    break;
-                };
+                && device_group_id == device_group.id()
+            {
+                // The team group is not yet created so the device group is not yet considered
+                // a member.
+                assert!(!actors.contains_key(&device_group_id));
+                // For the same reason both penguin devices are not members yet.
+                assert!(!members.contains_key(&penguin_laptop.id()));
+                assert!(!members.contains_key(&penguin_mobile.id()));
+                break;
+            };
         }
 
         // Penguin receives the team group "create" event on their mobile.
@@ -285,15 +288,16 @@ mod group_events {
                     },
                 ..
             }) = team_group_mobile_rx.next().await
-                && team_group_id == team_group.id() {
-                    // The device group is an actor in the team group.
-                    assert!(actors.contains_key(&device_group.id()));
-                    // And both penguin devices are members.
-                    assert!(members.contains_key(&penguin_laptop.id()));
-                    assert!(members.contains_key(&penguin_mobile.id()));
+                && team_group_id == team_group.id()
+            {
+                // The device group is an actor in the team group.
+                assert!(actors.contains_key(&device_group.id()));
+                // And both penguin devices are members.
+                assert!(members.contains_key(&penguin_laptop.id()));
+                assert!(members.contains_key(&penguin_mobile.id()));
 
-                    break;
-                };
+                break;
+            };
         }
 
         // Penguin mobile has joined the team group.
@@ -351,15 +355,16 @@ mod nested_groups {
                     },
                 ..
             }) = team_group_mobile_rx.next().await
-                && device_group_id == device_group.id() {
-                    // The team group is not yet created so the device group is not yet considered
-                    // a member.
-                    assert!(!actors.contains_key(&device_group_id));
-                    // For the same reason both penguin devices are not members yet.
-                    assert!(!members.contains_key(&penguin_laptop.id()));
-                    assert!(!members.contains_key(&penguin_mobile.id()));
-                    break;
-                };
+                && device_group_id == device_group.id()
+            {
+                // The team group is not yet created so the device group is not yet considered
+                // a member.
+                assert!(!actors.contains_key(&device_group_id));
+                // For the same reason both penguin devices are not members yet.
+                assert!(!members.contains_key(&penguin_laptop.id()));
+                assert!(!members.contains_key(&penguin_mobile.id()));
+                break;
+            };
         }
 
         // Penguin receives the team group "create" event on their mobile.
@@ -374,15 +379,16 @@ mod nested_groups {
                     },
                 ..
             }) = team_group_mobile_rx.next().await
-                && team_group_id == team_group.id() {
-                    // The device group is an actor in the team group.
-                    assert!(actors.contains_key(&device_group.id()));
-                    // And both penguin devices are members.
-                    assert!(members.contains_key(&penguin_laptop.id()));
-                    assert!(members.contains_key(&penguin_mobile.id()));
+                && team_group_id == team_group.id()
+            {
+                // The device group is an actor in the team group.
+                assert!(actors.contains_key(&device_group.id()));
+                // And both penguin devices are members.
+                assert!(members.contains_key(&penguin_laptop.id()));
+                assert!(members.contains_key(&penguin_mobile.id()));
 
-                    break;
-                };
+                break;
+            };
         }
 
         // Penguin mobile has joined the team group.
@@ -443,9 +449,10 @@ mod nested_groups {
                 }
 
                 if let InnerGroupEvent::Added { added, .. } = inner
-                    && added.id() == device_group.id() {
-                        team_group_add_received = true;
-                    };
+                    && added.id() == device_group.id()
+                {
+                    team_group_add_received = true;
+                };
 
                 if team_group_create_received
                     && device_group_create_received

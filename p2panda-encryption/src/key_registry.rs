@@ -261,7 +261,7 @@ mod tests {
         let pki = {
             let y = KeyRegistry::init();
             let y = KeyRegistry::add_longterm_bundle(y, member_id, bundle_1.clone()).unwrap();
-            
+
             KeyRegistry::add_longterm_bundle(y, member_id, bundle_2).unwrap()
         };
 
@@ -367,7 +367,7 @@ mod tests {
             let y = KeyRegistry::init();
             let y =
                 KeyRegistry::add_longterm_bundle_UNVERIFIED(y, member_id, invalid_bundle.clone());
-            
+
             KeyRegistry::add_longterm_bundle_UNVERIFIED(y, member_id, valid_bundle.clone())
         };
 

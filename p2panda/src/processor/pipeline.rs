@@ -621,9 +621,7 @@ mod tests {
                 None,
             );
 
-            event.orderer_args = OrdererArgs::Process {
-                dependencies,
-            };
+            event.orderer_args = OrdererArgs::Process { dependencies };
 
             events.push(event);
 

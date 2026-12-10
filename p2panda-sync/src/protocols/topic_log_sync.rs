@@ -812,11 +812,9 @@ pub mod tests {
         let logs = BTreeMap::from([(peer_a.id(), vec![log_id])]);
         peer_a.associate(&topic, &logs).await;
 
-        let (peer_a_session, mut peer_a_events_rx, _) =
-            peer_a.topic_sync_protocol(topic, false);
+        let (peer_a_session, mut peer_a_events_rx, _) = peer_a.topic_sync_protocol(topic, false);
 
-        let (peer_b_session, mut peer_b_events_rx, _) =
-            peer_b.topic_sync_protocol(topic, false);
+        let (peer_b_session, mut peer_b_events_rx, _) = peer_b.topic_sync_protocol(topic, false);
 
         run_protocol(peer_a_session, peer_b_session).await.unwrap();
 
@@ -904,8 +902,7 @@ pub mod tests {
         let (header_2, _) = peer_a.create_operation_no_insert(&body, log_id).await;
         let expected_bytes_sent = header_2.payload_size + header_2.size();
 
-        let (protocol, mut events_rx, live_mode_tx) =
-            peer_a.topic_sync_protocol(topic, true);
+        let (protocol, mut events_rx, live_mode_tx) = peer_a.topic_sync_protocol(topic, true);
 
         live_mode_tx
             .send(ToSync::Payload(Operation {
@@ -1015,8 +1012,7 @@ pub mod tests {
         let (header_2, _) = peer_a.create_operation_no_insert(&body, log_id).await;
         let expected_bytes_sent = header_2.payload_size + header_2.size();
 
-        let (protocol, mut events_rx, live_mode_tx) =
-            peer_a.topic_sync_protocol(topic, true);
+        let (protocol, mut events_rx, live_mode_tx) = peer_a.topic_sync_protocol(topic, true);
 
         live_mode_tx
             .send(ToSync::Payload(Operation {

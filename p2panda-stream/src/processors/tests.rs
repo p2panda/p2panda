@@ -76,9 +76,7 @@ impl<T> Processor<T> for CounterProcessor<T> {
             .counter
             .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
 
-        self.outputs
-            
-            .push(WithCounter { item, counter });
+        self.outputs.push(WithCounter { item, counter });
 
         Ok(())
     }
@@ -143,7 +141,6 @@ where
         }
 
         self.output_queue
-            
             .push(format!("processed_{}", input.to_string()));
 
         Ok(())

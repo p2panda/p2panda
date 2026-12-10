@@ -29,7 +29,7 @@ impl TestApi {
 
     pub async fn echo(&self, value: u64) -> u64 {
         let inner = self.actor_ref.read().await;
-        
+
         call!(inner.as_ref().unwrap(), ToTestActor::Echo, value).unwrap()
     }
 

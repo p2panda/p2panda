@@ -96,7 +96,7 @@ mod api {
 
             tokio::spawn(async move {
                 tx.publish("Hello, Icebear!".into()).await.unwrap();
-                
+
                 rx.next().await.unwrap()
             })
         };
