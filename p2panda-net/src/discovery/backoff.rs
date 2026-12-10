@@ -2,12 +2,12 @@
 
 #[cfg(test)]
 use mock_instant::thread_local::Instant;
+use p2panda_core::rng::Rng;
 use rand::RngExt;
 use std::time::Duration;
 #[cfg(not(test))]
 use std::time::Instant;
 
-use rand_chacha::ChaCha20Rng;
 use tracing::trace;
 
 /// Simple, incremental backoff logic.
@@ -20,7 +20,7 @@ pub struct Backoff {
     last_reset_at: Instant,
     reset_after: Duration,
     config: Config,
-    rng: ChaCha20Rng,
+    rng: Rng,
 }
 
 #[derive(Clone, Debug)]
@@ -58,7 +58,7 @@ impl Default for Config {
 }
 
 impl Backoff {
-    pub fn new(config: Config, rng: ChaCha20Rng) -> Self {
+    pub fn new(config: Config, rng: Rng) -> Self {
         let mut backoff = Self {
             value: config.initial_value,
             last_reset_at: Instant::now(),
@@ -122,15 +122,14 @@ mod tests {
     use std::time::Duration;
 
     use mock_instant::thread_local::MockClock;
-    use rand::SeedableRng;
-    use rand_chacha::ChaCha20Rng;
+    use p2panda_core::rng::Rng;
 
     use super::{Backoff, Config};
 
     #[test]
     fn increment() {
         let config = Config::default();
-        let rng = ChaCha20Rng::from_seed([1; 32]);
+        let rng = Rng::from_seed([1; 32]);
 
         let mut backoff = Backoff::new(config.clone(), rng);
 
@@ -166,7 +165,7 @@ mod tests {
     #[test]
     fn reset() {
         let config = Config::default();
-        let rng = ChaCha20Rng::from_seed([1; 32]);
+        let rng = Rng::from_seed([1; 32]);
 
         let mut backoff = Backoff::new(config.clone(), rng);
 
