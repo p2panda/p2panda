@@ -423,10 +423,12 @@ where
     ) -> DcgkaOperationResult<ID, OP, PKI, DGM, KMG> {
         let control_message = ControlMessage::Update;
 
-        let recipient_ids: Vec<ID> = Self::member_view(&y, &y.my_id)?
+        let mut recipient_ids: Vec<ID> = Self::member_view(&y, &y.my_id)?
             .into_iter()
             .filter(|member| member != &y.my_id)
             .collect();
+        // Sort to consume randomness in a deterministic order.
+        recipient_ids.sort();
 
         let (y_i, direct_messages) = Self::generate_seed(y, &recipient_ids, rng)?;
 
@@ -461,10 +463,12 @@ where
     ) -> DcgkaOperationResult<ID, OP, PKI, DGM, KMG> {
         let control_message = ControlMessage::Remove { removed };
 
-        let recipient_ids: Vec<ID> = Self::member_view(&y, &y.my_id)?
+        let mut recipient_ids: Vec<ID> = Self::member_view(&y, &y.my_id)?
             .into_iter()
             .filter(|member| member != &y.my_id && member != &removed)
             .collect();
+        // Sort to consume randomness in a deterministic order.
+        recipient_ids.sort();
 
         let (y_i, direct_messages) = Self::generate_seed(y, &recipient_ids, rng)?;
 
@@ -1051,10 +1055,12 @@ where
         // 2SM-encrypt that member secret for each of the users who need it. This set forward is
         // sent as direct messages along with the "ack".
         let (y_iii, forward_messages) = {
-            let members: Vec<ID> = Self::member_view(&y_ii, &y_ii.my_id)?
+            let mut members: Vec<ID> = Self::member_view(&y_ii, &y_ii.my_id)?
                 .into_iter()
                 .filter(|member| member != sender && !recipients.contains(member))
                 .collect();
+            // Sort to consume randomness in a deterministic order.
+            members.sort();
             let mut forward_messages = Vec::with_capacity(members.len());
 
             let mut y_loop = y_ii;
