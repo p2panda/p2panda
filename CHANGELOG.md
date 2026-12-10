@@ -9,6 +9,10 @@ Highlights are marked with a pancake 🥞
 
 ## Unreleased
 
+### Changed
+
+- core: Move `Rng` to `p2panda-core` and make use of CSPRNG consistent across all crates [#1650](https://github.com/p2panda/p2panda/pull/1650)
+
 ## [0.8.3] - 8/12/2026
 
 ### Added
