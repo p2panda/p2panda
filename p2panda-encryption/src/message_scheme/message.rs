@@ -23,7 +23,8 @@ pub fn decrypt_message(
 
 #[cfg(test)]
 mod tests {
-    use crate::Rng;
+    use p2panda_core::rng::Rng;
+
     use crate::crypto::Secret;
     use crate::message_scheme::{DecryptionRatchet, MESSAGE_KEY_SIZE, RatchetSecret};
 
@@ -33,7 +34,7 @@ mod tests {
     fn message_ratcheting() {
         let rng = Rng::from_seed([1; 32]);
 
-        let update_secret = Secret::from_bytes(rng.random_array::<MESSAGE_KEY_SIZE>().unwrap());
+        let update_secret = Secret::from_bytes(rng.random_array::<MESSAGE_KEY_SIZE>());
 
         let ooo_tolerance = 4;
         let max_forward = 10;

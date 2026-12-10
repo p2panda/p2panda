@@ -10,13 +10,13 @@
 //! encrypted data to Bob, and also establish a shared secret key for future communication.
 //!
 //! <https://signal.org/docs/specifications/x3dh/>
+use p2panda_core::rng::Rng;
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
 use crate::crypto::aead::{AeadError, AeadNonce, aead_decrypt, aead_encrypt};
 use crate::crypto::hkdf::{HkdfError, hkdf};
 use crate::crypto::x25519::{PublicKey, SecretKey, X25519Error};
-use crate::crypto::{Rng, RngError};
 use crate::key_bundle::{KeyBundleError, OneTimePreKeyId, PreKeyId};
 use crate::traits::KeyBundle;
 
@@ -56,7 +56,7 @@ pub fn x3dh_encrypt<KB: KeyBundle>(
 
     let our_identity_key = our_identity_secret.verifying_key()?;
 
-    let our_ephemeral_secret = SecretKey::from_bytes(rng.random_array()?);
+    let our_ephemeral_secret = SecretKey::from_bytes(rng.random_array());
     let our_ephemeral_key = our_ephemeral_secret.verifying_key()?;
 
     let mut ikm = Vec::with_capacity({
@@ -182,9 +182,6 @@ pub fn x3dh_decrypt(
 #[derive(Debug, Error)]
 pub enum X3dhError {
     #[error(transparent)]
-    Rng(#[from] RngError),
-
-    #[error(transparent)]
     Aead(#[from] AeadError),
 
     #[error(transparent)]
@@ -199,7 +196,8 @@ pub enum X3dhError {
 
 #[cfg(test)]
 mod tests {
-    use crate::crypto::Rng;
+    use p2panda_core::rng::Rng;
+
     use crate::crypto::x25519::SecretKey;
     use crate::key_bundle::{Lifetime, LongTermKeyBundle, OneTimeKeyBundle, OneTimePreKey, PreKey};
 
@@ -209,15 +207,15 @@ mod tests {
     fn encrypt_decrypt() {
         let rng = Rng::from_seed([1; 32]);
 
-        let bob_identity_secret = SecretKey::from_bytes(rng.random_array().unwrap());
+        let bob_identity_secret = SecretKey::from_bytes(rng.random_array());
 
-        let bob_prekey_secret = SecretKey::from_bytes(rng.random_array().unwrap());
+        let bob_prekey_secret = SecretKey::from_bytes(rng.random_array());
         let bob_signed_prekey = PreKey::new(
             bob_prekey_secret.verifying_key().unwrap(),
             Lifetime::default(),
         );
 
-        let bob_onetime_secret = SecretKey::from_bytes(rng.random_array().unwrap());
+        let bob_onetime_secret = SecretKey::from_bytes(rng.random_array());
         let bob_onetime_prekey = OneTimePreKey::new(bob_onetime_secret.verifying_key().unwrap(), 2);
 
         let bob_prekey_signature = bob_signed_prekey.sign(&bob_identity_secret, &rng).unwrap();
@@ -229,7 +227,7 @@ mod tests {
             Some(bob_onetime_prekey),
         );
 
-        let alice_identity_secret = SecretKey::from_bytes(rng.random_array().unwrap());
+        let alice_identity_secret = SecretKey::from_bytes(rng.random_array());
 
         let ciphertext = x3dh_encrypt(
             b"Hello, Panda!",
@@ -254,9 +252,9 @@ mod tests {
     fn longterm_key_bundle() {
         let rng = Rng::from_seed([1; 32]);
 
-        let bob_identity_secret = SecretKey::from_bytes(rng.random_array().unwrap());
+        let bob_identity_secret = SecretKey::from_bytes(rng.random_array());
 
-        let bob_prekey_secret = SecretKey::from_bytes(rng.random_array().unwrap());
+        let bob_prekey_secret = SecretKey::from_bytes(rng.random_array());
         let bob_signed_prekey = PreKey::new(
             bob_prekey_secret.verifying_key().unwrap(),
             Lifetime::default(),
@@ -270,7 +268,7 @@ mod tests {
             bob_prekey_signature,
         );
 
-        let alice_identity_secret = SecretKey::from_bytes(rng.random_array().unwrap());
+        let alice_identity_secret = SecretKey::from_bytes(rng.random_array());
 
         let ciphertext = x3dh_encrypt(
             b"Hello, Panda!",

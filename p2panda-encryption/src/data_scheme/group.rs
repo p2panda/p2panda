@@ -6,11 +6,11 @@
 use std::collections::{HashSet, VecDeque};
 use std::marker::PhantomData;
 
+use p2panda_core::rng::Rng;
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
 use crate::crypto::xchacha20::{XAeadError, XAeadNonce};
-use crate::crypto::{Rng, RngError};
 use crate::data_scheme::data::{decrypt_data, encrypt_data};
 use crate::data_scheme::dcgka::{
     ControlMessage, Dcgka, DcgkaError, DcgkaState, DirectMessage, GroupSecretOutput,
@@ -440,7 +440,7 @@ where
         plaintext: &[u8],
         rng: &Rng,
     ) -> Result<(XAeadNonce, Vec<u8>), GroupError<ID, OP, PKI, DGM, KMG, ORD>> {
-        let nonce: XAeadNonce = rng.random_array()?;
+        let nonce: XAeadNonce = rng.random_array();
         let ciphertext = encrypt_data(plaintext, group_secret, nonce)?;
         Ok((nonce, ciphertext))
     }
@@ -489,9 +489,6 @@ where
     ORD: Ordering<ID, OP, DGM>,
 {
     #[error(transparent)]
-    Rng(#[from] RngError),
-
-    #[error(transparent)]
     Dcgka(#[from] DcgkaError<ID, OP, PKI, DGM, KMG>),
 
     #[error(transparent)]
@@ -521,7 +518,8 @@ where
 
 #[cfg(test)]
 mod tests {
-    use crate::crypto::Rng;
+    use p2panda_core::rng::Rng;
+
     use crate::data_scheme::group::GroupOutput;
     use crate::data_scheme::test_utils::network::init_group_state;
     use crate::traits::{GroupMembership, Ordering};

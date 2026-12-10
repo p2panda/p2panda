@@ -3,7 +3,7 @@
 //! ChaCha20Poly1305 authenticated encryption with additional data (AEAD).
 //!
 //! <https://www.rfc-editor.org/rfc/rfc7905>
-use chacha20poly1305::{AeadInPlace, ChaCha20Poly1305, Key, KeyInit, Nonce};
+use chacha20poly1305::{AeadInOut, ChaCha20Poly1305, Key, KeyInit, Nonce};
 use thiserror::Error;
 
 /// 96-bit nonce.
@@ -60,7 +60,7 @@ pub enum AeadError {
 
 #[cfg(test)]
 mod tests {
-    use crate::crypto::Rng;
+    use p2panda_core::rng::Rng;
 
     use super::{AeadError, AeadKey, AeadNonce, aead_decrypt, aead_encrypt};
 
@@ -68,8 +68,8 @@ mod tests {
     fn encrypt_decrypt() {
         let rng = Rng::from_seed([1; 32]);
 
-        let key: AeadKey = rng.random_array().unwrap();
-        let nonce: AeadNonce = rng.random_array().unwrap();
+        let key: AeadKey = rng.random_array();
+        let nonce: AeadNonce = rng.random_array();
 
         let ciphertext = aead_encrypt(&key, b"Hello, Panda!", nonce, None).unwrap();
         let plaintext = aead_decrypt(&key, &ciphertext, nonce, None).unwrap();
@@ -81,13 +81,13 @@ mod tests {
     fn decryption_failed() {
         let rng = Rng::from_seed([1; 32]);
 
-        let key: AeadKey = rng.random_array().unwrap();
-        let nonce: AeadNonce = rng.random_array().unwrap();
+        let key: AeadKey = rng.random_array();
+        let nonce: AeadNonce = rng.random_array();
 
         let ciphertext = aead_encrypt(&key, b"Hello, Panda!", nonce, None).unwrap();
 
-        let invalid_key: AeadKey = rng.random_array().unwrap();
-        let invalid_nonce: AeadNonce = rng.random_array().unwrap();
+        let invalid_key: AeadKey = rng.random_array();
+        let invalid_nonce: AeadNonce = rng.random_array();
 
         // Invalid key.
         std::assert_matches!(

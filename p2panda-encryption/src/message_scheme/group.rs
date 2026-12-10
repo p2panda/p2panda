@@ -7,10 +7,10 @@ use std::collections::{HashMap, HashSet};
 use std::hash::Hash as StdHash;
 use std::marker::PhantomData;
 
+use p2panda_core::rng::Rng;
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
-use crate::crypto::Rng;
 use crate::crypto::aead::AeadError;
 use crate::key_bundle::OneTimeKeyBundle;
 use crate::message_scheme::dcgka::{
@@ -607,7 +607,8 @@ where
 
 #[cfg(test)]
 mod tests {
-    use crate::crypto::Rng;
+    use p2panda_core::rng::Rng;
+
     use crate::message_scheme::test_utils::network::Network;
 
     #[test]

@@ -9,10 +9,10 @@ use std::collections::{HashMap, HashSet};
 use std::fmt::{Debug, Display};
 use std::marker::PhantomData;
 
+use p2panda_core::rng::Rng;
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
-use crate::crypto::Rng;
 use crate::data_scheme::{GroupSecret, GroupSecretError, SecretBundle, SecretBundleState};
 use crate::key_bundle::LongTermKeyBundle;
 use crate::traits::{

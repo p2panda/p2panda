@@ -205,7 +205,8 @@ pub enum KeyBundleError {
 
 #[cfg(test)]
 mod tests {
-    use crate::crypto::Rng;
+    use p2panda_core::rng::Rng;
+
     use crate::crypto::x25519::SecretKey;
     use crate::crypto::xeddsa::xeddsa_sign;
     use crate::key_bundle::{Lifetime, LongTermKeyBundle, OneTimePreKey, PreKey};
@@ -217,17 +218,17 @@ mod tests {
     fn verify() {
         let rng = Rng::from_seed([1; 32]);
 
-        let secret_key = SecretKey::from_bytes(rng.random_array().unwrap());
+        let secret_key = SecretKey::from_bytes(rng.random_array());
         let identity_key = secret_key.verifying_key().unwrap();
 
-        let signed_prekey_secret = SecretKey::from_bytes(rng.random_array().unwrap());
+        let signed_prekey_secret = SecretKey::from_bytes(rng.random_array());
         let signed_prekey = PreKey::new(
             signed_prekey_secret.verifying_key().unwrap(),
             Lifetime::default(),
         );
         let prekey_signature = xeddsa_sign(signed_prekey.as_bytes(), &secret_key, &rng).unwrap();
 
-        let onetime_prekey_secret = SecretKey::from_bytes(rng.random_array().unwrap());
+        let onetime_prekey_secret = SecretKey::from_bytes(rng.random_array());
         let onetime_prekey = OneTimePreKey::new(onetime_prekey_secret.verifying_key().unwrap(), 1);
 
         // Valid key-bundles.

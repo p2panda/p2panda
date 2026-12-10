@@ -28,22 +28,26 @@ message_scheme = []
 test_utils = [
   "data_scheme",
   "message_scheme",
+  "p2panda-core/test_utils",
 ]
 
 [dependencies]
-chacha20poly1305 = { version = "0.10.1", features = ["alloc"], default-features = false }
-curve25519-dalek = "4.1.3"
+chacha20poly1305 = { version = "0.11.0", features = ["alloc"], default-features = false }
+curve25519-dalek = "5.1.0"
 hex = { workspace = true }
-hkdf = "0.12.4"
-hpke-rs = "0.8.1"
-hpke-rs-crypto = "0.8.0"
-hpke-rs-rust-crypto = "0.8.0"
-p2panda-core = { workspace = true }
-rand_chacha = { version = "0.9.0", features = ["os_rng"] }
+hkdf = "0.13.0"
+hpke-rs = "0.8.2"
+hpke-rs-crypto = "0.8.1"
+hpke-rs-rust-crypto = "0.8.1"
+p2panda-core = { workspace = true, features = ["rng"] }
+rand = { workspace = true }
 serde = { workspace = true, features = ["derive"] }
 serde_bytes = { workspace = true }
-sha2 = "0.10.8"
+sha2 = "0.11.3"
 subtle = "2.6.1"
 thiserror = { workspace = true }
-x25519-dalek = { version = "2.0.1", features = ["static_secrets"] }
-zeroize = { version = "1.8.1", features = ["derive"] }
+x25519-dalek = { version = "3.0.0", features = ["static_secrets"] }
+zeroize = { version = "1.9.2", features = ["derive"] }
+
+[dev-dependencies]
+p2panda-core = { workspace = true, features = ["rng", "test_utils"] }
