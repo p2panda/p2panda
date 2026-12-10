@@ -27,7 +27,9 @@ use std::str::FromStr;
 #[cfg(feature = "arbitrary")]
 use arbitrary::Arbitrary;
 use ed25519_dalek::Signer as _;
-use rand::rngs::OsRng;
+use rand::CryptoRng;
+use rand::rand_core::UnwrapErr;
+use rand::rngs::SysRng;
 use thiserror::Error;
 
 use crate::traits::{Author, ShortFormat};
@@ -57,7 +59,13 @@ impl Default for SigningKey {
 impl SigningKey {
     /// Generates a new signing key using the system's random number generator (CSPRNG) as a seed.
     pub fn generate() -> Self {
-        let mut csprng: OsRng = OsRng;
+        let mut csprng = UnwrapErr(SysRng);
+        let signing_key = ed25519_dalek::SigningKey::generate(&mut csprng);
+        Self(signing_key)
+    }
+
+    /// Generates a new signing key from a custom random number generator.
+    pub fn from_rng<R: CryptoRng + ?Sized>(mut csprng: &mut R) -> Self {
         let signing_key = ed25519_dalek::SigningKey::generate(&mut csprng);
         Self(signing_key)
     }
