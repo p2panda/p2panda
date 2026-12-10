@@ -78,4 +78,4 @@ jobs:
           channel: ${{ env.RUST_TOOLCHAIN }}
 
       - name: Check code with clippy
-        run: cargo clippy --all-features -- -D warnings --no-deps
+        run: cargo clippy --all-targets --all-features -- -D warnings --no-deps
