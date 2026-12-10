@@ -23,6 +23,9 @@ workspace = true
 
 [features]
 default = []
+rng = [
+  "rand/chacha",
+]
 arbitrary = [
   "dep:arbitrary",
   "test_utils",

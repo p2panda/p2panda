@@ -97,6 +97,8 @@ pub mod identity;
 pub mod logs;
 pub mod operation;
 pub mod prune;
+#[cfg(feature = "rng")]
+pub mod rng;
 mod serde;
 #[cfg(any(test, feature = "test_utils"))]
 pub mod test_utils;
