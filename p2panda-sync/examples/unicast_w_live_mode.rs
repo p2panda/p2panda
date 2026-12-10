@@ -116,7 +116,7 @@ impl Node {
     }
 
     async fn create_operation(&self, topic: Topic, body: &[u8]) -> Result<AnyOperation> {
-        let operation = create_operation(&self.store, &self.signing_key, topic, &body).await?;
+        let operation = create_operation(&self.store, &self.signing_key, topic, body).await?;
         Ok(operation)
     }
 
@@ -141,7 +141,7 @@ impl Node {
 
         Ok(log_ranges(
             &self.store,
-            compare_logs(&our_log_heights, &their_log_heights),
+            compare_logs(&our_log_heights, their_log_heights),
         ))
     }
 

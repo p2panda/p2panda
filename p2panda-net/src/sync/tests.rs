@@ -127,10 +127,10 @@ impl Protocol for FailingSyncProtocol {
 
         match self.behaviour {
             SyncBehaviour::Panic => panic!(),
-            SyncBehaviour::Error => return Err(SyncError::UnexpectedFailure),
+            SyncBehaviour::Error => Err(SyncError::UnexpectedFailure),
             SyncBehaviour::Wait => {
                 while let Some(_) = stream.next().await {}
-                return Err(SyncError::UnexpectedFailure);
+                Err(SyncError::UnexpectedFailure)
             }
         }
     }

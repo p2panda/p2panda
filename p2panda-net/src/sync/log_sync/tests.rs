@@ -98,7 +98,7 @@ async fn e2e_log_sync() {
             event,
             Ok(FromSync {
                 session_id: 0,
-                event: Event::LiveModeStarted { .. },
+                event: Event::LiveModeStarted,
                 ..
             })
         ) {
@@ -151,7 +151,7 @@ async fn e2e_log_sync() {
             event,
             Ok(FromSync {
                 session_id: 0,
-                event: Event::LiveModeStarted { .. },
+                event: Event::LiveModeStarted,
                 ..
             })
         ) {
@@ -461,7 +461,7 @@ async fn panic_on_sink_closure_after_error_regression() {
     let mut peer = Peer::new(0).await;
     peer.associate(&topic, &Logs::default()).await;
 
-    let (session, _events_rx, _live_tx) = peer.topic_sync_protocol(topic.clone(), true);
+    let (session, _events_rx, _live_tx) = peer.topic_sync_protocol(topic, true);
 
     let acceptor = Endpoint::bind(presets::Minimal).await.unwrap();
     let acceptor_router = Router::builder(acceptor)

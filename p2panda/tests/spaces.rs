@@ -186,11 +186,9 @@ mod spaces_api {
                 inner: InnerGroupEvent::Created { group_id, .. },
                 ..
             } = event
-            {
-                if group_id == penguin_group.id() {
+                && group_id == penguin_group.id() {
                     break;
-                }
-            };
+                };
         }
 
         // Panda now has penguins device group and can add them to the space.
@@ -205,11 +203,9 @@ mod spaces_api {
                 actors,
                 ..
             } = event
-            {
-                if actors.contains_key(&penguin_group.id()) {
+                && actors.contains_key(&penguin_group.id()) {
                     break;
-                }
-            };
+                };
         }
 
         while let Some(event) = penguin_laptop_rx.next().await {
@@ -218,11 +214,9 @@ mod spaces_api {
                 actors,
                 ..
             } = event
-            {
-                if actors.contains_key(&penguin_group.id()) {
+                && actors.contains_key(&penguin_group.id()) {
                     break;
-                }
-            };
+                };
         }
 
         // Penguin mobile never subscribed to the device group, but they still receive this event
@@ -234,11 +228,9 @@ mod spaces_api {
                 actors,
                 ..
             } = event
-            {
-                if actors.contains_key(&penguin_group.id()) {
+                && actors.contains_key(&penguin_group.id()) {
                     break;
-                }
-            };
+                };
         }
 
         let penguin_laptop_space = penguin_laptop_space.joined().await?;
@@ -446,23 +438,21 @@ mod spaces_api {
         panda_space.add(penguin.id(), AccessLevel::Read).await?;
 
         while let Some(event) = panda_rx.next().await {
-            if let StreamEvent::Space { members, inner, .. } = event {
-                if let SpaceEvent::Added { .. } = inner {
+            if let StreamEvent::Space { members, inner, .. } = event
+                && let SpaceEvent::Added { .. } = inner {
                     assert_eq!(members.len(), 2);
                     assert_eq!(members.get(&penguin.id()).unwrap(), &AccessLevel::Read);
                     break;
-                }
-            };
+                };
         }
 
         while let Some(event) = penguin_rx.next().await {
-            if let StreamEvent::Space { members, inner, .. } = event {
-                if let SpaceEvent::Added { .. } = inner {
+            if let StreamEvent::Space { members, inner, .. } = event
+                && let SpaceEvent::Added { .. } = inner {
                     assert_eq!(members.len(), 2);
                     assert_eq!(members.get(&penguin.id()).unwrap(), &AccessLevel::Read);
                     break;
-                }
-            };
+                };
         }
 
         // Panda publishes a message to all members.
@@ -577,11 +567,10 @@ mod spaces_api {
 
         // Processing and receiving the event on application layer will automatically ack it.
         while let Some(stream_event) = penguin_rx.next().await {
-            if let StreamEvent::Processed { operation, .. } = stream_event {
-                if operation.message() == &"Chaos!".to_string() {
+            if let StreamEvent::Processed { operation, .. } = stream_event
+                && operation.message() == &"Chaos!".to_string() {
                     break;
                 }
-            }
         }
 
         // Create the space stream again and re-play from start.
@@ -599,19 +588,16 @@ mod spaces_api {
                 inner: SpaceEvent::Created { space_id, .. },
                 ..
             } = stream_event
-            {
-                if space_id == topic.into() {
+                && space_id == topic.into() {
                     break;
                 }
-            }
         }
 
         while let Some(stream_event) = penguin_rx.next().await {
-            if let StreamEvent::Processed { operation, .. } = stream_event {
-                if operation.message() == &"Chaos!".to_string() {
+            if let StreamEvent::Processed { operation, .. } = stream_event
+                && operation.message() == &"Chaos!".to_string() {
                     break;
                 }
-            }
         }
     }
 }
@@ -676,11 +662,9 @@ mod spaces_repair_task {
                 inner: InnerGroupEvent::Created { group_id, .. },
                 ..
             } = event
-            {
-                if group_id == penguin_group.id() {
+                && group_id == penguin_group.id() {
                     break;
-                }
-            };
+                };
         }
 
         // Panda unsubscribes from the group, they won't receive any further group operations.
@@ -694,11 +678,10 @@ mod spaces_repair_task {
             .unwrap();
 
         while let Some(event) = panda_rx.next().await {
-            if let StreamEvent::Space { members, .. } = event {
-                if members.len() == 2 && members.get(&penguin.id()).unwrap() == &AccessLevel::Read {
+            if let StreamEvent::Space { members, .. } = event
+                && members.len() == 2 && members.get(&penguin.id()).unwrap() == &AccessLevel::Read {
                     break;
-                };
-            };
+                };;
         }
 
         // Penguin now adds a new device to their group.
@@ -719,22 +702,19 @@ mod spaces_repair_task {
                 inner: InnerGroupEvent::Added { added, .. },
                 ..
             } = event
-            {
-                if added.id() == penguin_mobile.id() {
+                && added.id() == penguin_mobile.id() {
                     break;
-                }
-            };
+                };
         }
 
         // The repair task should be triggered and the ADD message incorporated into the space.
         while let Some(event) = panda_rx.next().await {
-            if let StreamEvent::Space { members, .. } = event {
-                if members.len() == 3
+            if let StreamEvent::Space { members, .. } = event
+                && members.len() == 3
                     && members.get(&penguin_mobile.id()).unwrap() == &AccessLevel::Read
                 {
                     break;
-                };
-            };
+                };;
         }
 
         let members = panda_space.members().await.unwrap();
@@ -795,11 +775,10 @@ mod spaces_repair_task {
 
         // Panda receives the event where penguin group is added.
         while let Some(event) = panda_rx.next().await {
-            if let StreamEvent::Space { members, .. } = event {
-                if members.len() == 2 && members.get(&penguin.id()).unwrap() == &AccessLevel::Read {
+            if let StreamEvent::Space { members, .. } = event
+                && members.len() == 2 && members.get(&penguin.id()).unwrap() == &AccessLevel::Read {
                     break;
-                };
-            };
+                };;
         }
 
         // Penguin now adds a new device to their group.
@@ -818,22 +797,19 @@ mod spaces_repair_task {
                 inner: InnerGroupEvent::Added { added, .. },
                 ..
             } = event
-            {
-                if added.id() == penguin_mobile.id() {
+                && added.id() == penguin_mobile.id() {
                     break;
-                }
-            };
+                };
         }
 
         // The repair task should be triggered and the ADD message incorporated into the space.
         while let Some(event) = panda_rx.next().await {
-            if let StreamEvent::Space { members, .. } = event {
-                if members.len() == 3
+            if let StreamEvent::Space { members, .. } = event
+                && members.len() == 3
                     && members.get(&penguin_mobile.id()).unwrap() == &AccessLevel::Read
                 {
                     break;
-                };
-            };
+                };;
         }
 
         let members = panda_space.members().await.unwrap();
@@ -975,11 +951,9 @@ mod system_events {
                 inner: InnerGroupEvent::Created { .. },
                 ..
             }) = panda_system_rx.next().await
-            {
-                if group_id == device_group.id() {
+                && group_id == device_group.id() {
                     break;
-                }
-            };
+                };
         }
         // Penguin receives the device group event on their system stream.
         loop {
@@ -988,11 +962,9 @@ mod system_events {
                 inner: InnerGroupEvent::Created { .. },
                 ..
             }) = penguin_system_rx.next().await
-            {
-                if group_id == device_group.id() {
+                && group_id == device_group.id() {
                     break;
-                }
-            };
+                };
         }
     }
 }
@@ -1451,11 +1423,10 @@ mod spaces_groups_membership {
         let mut bob_system_rx = bob.event_stream().await.unwrap();
 
         while let Some(event) = alice_system_rx.next().await {
-            if let SystemEvent::Groups { group_id, .. } = event {
-                if group_id == bob_device.id() {
+            if let SystemEvent::Groups { group_id, .. } = event
+                && group_id == bob_device.id() {
                     break;
-                }
-            };
+                };
         }
 
         // Alice creates a space.
@@ -1500,11 +1471,9 @@ mod spaces_groups_membership {
                 inner: InnerGroupEvent::Created { .. },
                 ..
             } = event
-            {
-                if group_id == team.id() {
+                && group_id == team.id() {
                     break;
-                }
-            };
+                };
         }
 
         // Alice adds the team group as a member of the space.
@@ -1519,11 +1488,9 @@ mod spaces_groups_membership {
                 inner: InnerGroupEvent::Added { added, .. },
                 ..
             } = event
-            {
-                if group_id == space_group_id && added.id() == team.id() {
+                && group_id == space_group_id && added.id() == team.id() {
                     break;
-                }
-            };
+                };
         }
 
         // Bob subscribes to the space.
@@ -1615,11 +1582,9 @@ mod spaces_groups_membership {
                 inner: InnerGroupEvent::Created { .. },
                 ..
             } = event
-            {
-                if group_id == claire_device.id() {
+                && group_id == claire_device.id() {
                     break;
-                }
-            };
+                };
         }
 
         // Alice receives Claire's key bundle.
@@ -1811,11 +1776,10 @@ mod messages {
 
         // Panda receives Penguin's key bundle.
         while let Some(event) = panda_rx.next().await {
-            if let StreamEvent::Member(member) = event {
-                if penguin.id() == member {
+            if let StreamEvent::Member(member) = event
+                && penguin.id() == member {
                     break;
-                }
-            };
+                };
         }
 
         // Panda adds penguin as a member of the space.

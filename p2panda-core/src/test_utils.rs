@@ -79,7 +79,7 @@ mod tests {
     #[test]
     fn zero_byte_body() {
         let signing_key = SigningKey::generate();
-        let header = Header::builder().body(&[]).build(&signing_key, ());
+        let header = Header::builder().body([]).build(&signing_key, ());
 
         // Assure that setting an _empty_ body is equals having no body at all.
         assert_eq!(header.payload_size, 0);

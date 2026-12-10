@@ -332,8 +332,8 @@ async fn main() -> Result<()> {
                     };
 
                     let mut description = description.to_string();
-                    while let Some(remainder) = parts.next() {
-                        description.push_str(" ");
+                    for remainder in parts {
+                        description.push(' ');
                         description.push_str(remainder);
                     }
 

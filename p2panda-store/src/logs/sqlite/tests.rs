@@ -128,9 +128,9 @@ async fn get_log_size() {
 
     assert_eq!(operations_num, 2);
 
-    let expected_size = operation_1.header.size() as u32
+    let expected_size = operation_1.header.size()
         + operation_1.header.payload_size
-        + operation_2.header.size() as u32
+        + operation_2.header.size()
         + operation_2.header.payload_size;
     assert_eq!(size, expected_size);
 }

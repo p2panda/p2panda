@@ -50,7 +50,7 @@ where
             .build(signer, extensions);
 
         <SqliteStore as TopicStore<Topic, VerifyingKey, LogId>>::associate_tx(
-            &store,
+            store,
             &topic,
             &verifying_key,
             &log_id,

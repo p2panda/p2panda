@@ -650,21 +650,21 @@ mod tests {
         );
 
         let TestLogSyncMessage::Operation((header, Some(body_inner))) = &messages[2] else {
-            panic!("Not a TestLogSyncMessage::Operation: {:?}", &messages[2]);
+            panic!("Not a TestLogSyncMessage::Operation: {:?}", messages[2]);
         };
         let (header, body_inner) = (header.clone(), body_inner.clone());
         assert_eq!(header, header_bytes_0);
         assert_eq!(Body::from_bytes(&body_inner), body);
 
         let TestLogSyncMessage::Operation((header, Some(body_inner))) = &messages[3] else {
-            panic!("Not a TestLogSyncMessage::Operation: {:?}", &messages[3]);
+            panic!("Not a TestLogSyncMessage::Operation: {:?}", messages[3]);
         };
         let (header, body_inner) = (header.clone(), body_inner.clone());
         assert_eq!(header, header_bytes_1);
         assert_eq!(Body::from_bytes(&body_inner), body);
 
         let TestLogSyncMessage::Operation((header, Some(body_inner))) = &messages[4] else {
-            panic!("Not a TestLogSyncMessage::Operation: {:?}", &messages[4]);
+            panic!("Not a TestLogSyncMessage::Operation: {:?}", messages[4]);
         };
         let (header, body_inner) = (header.clone(), body_inner.clone());
         assert_eq!(header, header_bytes_2);
@@ -893,7 +893,7 @@ mod tests {
         let mut peer_b = Peer::new(1).await;
         let mut peer_c = Peer::new(2).await;
 
-        let body = Body::from_bytes(&[0; 1000]);
+        let body = Body::from_bytes([0; 1000]);
 
         for _ in 0..100 {
             let _ = peer_a.create_operation(&body, 0).await;

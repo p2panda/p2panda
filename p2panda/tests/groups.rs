@@ -86,11 +86,9 @@ mod group_events {
                 inner: InnerGroupEvent::Created { .. },
                 ..
             }) = penguin_system_rx.next().await
-            {
-                if group_id == device_group.id() {
+                && group_id == device_group.id() {
                     break;
-                }
-            };
+                };
         }
 
         // Panda receives the device group event on their system stream.
@@ -100,11 +98,9 @@ mod group_events {
                 inner: InnerGroupEvent::Created { .. },
                 ..
             }) = panda_system_rx.next().await
-            {
-                if group_id == device_group.id() {
+                && group_id == device_group.id() {
                     break;
-                }
-            };
+                };
         }
     }
 
@@ -266,8 +262,7 @@ mod group_events {
                     },
                 ..
             }) = team_group_mobile_rx.next().await
-            {
-                if device_group_id == device_group.id() {
+                && device_group_id == device_group.id() {
                     // The team group is not yet created so the device group is not yet considered
                     // a member.
                     assert!(!actors.contains_key(&device_group_id));
@@ -275,8 +270,7 @@ mod group_events {
                     assert!(!members.contains_key(&penguin_laptop.id()));
                     assert!(!members.contains_key(&penguin_mobile.id()));
                     break;
-                }
-            };
+                };
         }
 
         // Penguin receives the team group "create" event on their mobile.
@@ -291,8 +285,7 @@ mod group_events {
                     },
                 ..
             }) = team_group_mobile_rx.next().await
-            {
-                if team_group_id == team_group.id() {
+                && team_group_id == team_group.id() {
                     // The device group is an actor in the team group.
                     assert!(actors.contains_key(&device_group.id()));
                     // And both penguin devices are members.
@@ -300,8 +293,7 @@ mod group_events {
                     assert!(members.contains_key(&penguin_mobile.id()));
 
                     break;
-                }
-            };
+                };
         }
 
         // Penguin mobile has joined the team group.
@@ -359,8 +351,7 @@ mod nested_groups {
                     },
                 ..
             }) = team_group_mobile_rx.next().await
-            {
-                if device_group_id == device_group.id() {
+                && device_group_id == device_group.id() {
                     // The team group is not yet created so the device group is not yet considered
                     // a member.
                     assert!(!actors.contains_key(&device_group_id));
@@ -368,8 +359,7 @@ mod nested_groups {
                     assert!(!members.contains_key(&penguin_laptop.id()));
                     assert!(!members.contains_key(&penguin_mobile.id()));
                     break;
-                }
-            };
+                };
         }
 
         // Penguin receives the team group "create" event on their mobile.
@@ -384,8 +374,7 @@ mod nested_groups {
                     },
                 ..
             }) = team_group_mobile_rx.next().await
-            {
-                if team_group_id == team_group.id() {
+                && team_group_id == team_group.id() {
                     // The device group is an actor in the team group.
                     assert!(actors.contains_key(&device_group.id()));
                     // And both penguin devices are members.
@@ -393,8 +382,7 @@ mod nested_groups {
                     assert!(members.contains_key(&penguin_mobile.id()));
 
                     break;
-                }
-            };
+                };
         }
 
         // Penguin mobile has joined the team group.
@@ -454,11 +442,10 @@ mod nested_groups {
                     };
                 }
 
-                if let InnerGroupEvent::Added { added, .. } = inner {
-                    if added.id() == device_group.id() {
+                if let InnerGroupEvent::Added { added, .. } = inner
+                    && added.id() == device_group.id() {
                         team_group_add_received = true;
                     };
-                }
 
                 if team_group_create_received
                     && device_group_create_received

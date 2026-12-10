@@ -58,7 +58,7 @@ async fn receive_space_history_after_add() {
     // Dave processes all Alice's control & application messages.
     let mut bob_events = vec![];
     for message in alice_messages.iter() {
-        bob.persist_operation(&message).await.unwrap();
+        bob.persist_operation(message).await.unwrap();
         let events = bob_manager.process(message).await.unwrap();
         bob_events.extend(events);
 

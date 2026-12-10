@@ -181,9 +181,7 @@ fn spawn_event_handler(mut space_rx: SpaceSubscription<Message>) {
                         continue;
                     };
 
-                    let members = members
-                        .iter()
-                        .map(|(member, _)| member.fmt_short())
+                    let members = members.keys().map(|member| member.fmt_short())
                         .collect::<Vec<_>>()
                         .join(", ");
 
@@ -212,7 +210,7 @@ fn input_loop(line_tx: mpsc::Sender<String>) -> Result<(), std::io::Error> {
         stdin.read_line(&mut buffer)?;
         line_tx
             .blocking_send(buffer.trim().to_string())
-            .map_err(|err| std::io::Error::other(err))?;
+            .map_err(std::io::Error::other)?;
         buffer.clear();
     }
 }

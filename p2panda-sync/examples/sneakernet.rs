@@ -220,7 +220,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
 
     // Ensure that Sloth shares one topic with Panda.
-    let sloth_and_panda_topics = panda_topics.iter().next().unwrap().clone();
+    let sloth_and_panda_topics = *panda_topics.first().unwrap();
 
     for op_i in 0..2 {
         let body = (op_i as usize).to_be_bytes();
@@ -273,7 +273,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                 //
                 // The docs for `compare_logs()` could maybe be updated to reflect this bidirectional
                 // nature.
-                compare_logs(&panda_log_heights, &sloth_log_heights);
+                compare_logs(panda_log_heights, &sloth_log_heights);
 
             // Insert all desired stick operations into our store.
             for (node_id, log_heights) in diff {
@@ -369,7 +369,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
         for announcement in &stick.announcements {
             println!("node_id: {}", announcement.node_id.fmt_short());
-            println!("topic: {}", announcement.topic.to_hex()[0..6].to_string());
+            println!("topic: {}", &announcement.topic.to_hex()[0..6]);
             println!("log heights:");
 
             for (author, log_heights) in &announcement.log_heights {
@@ -389,7 +389,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         println!("\nOPERATIONS:\n");
 
         for (topic, logs) in &stick.operations {
-            println!("topic: {}", topic.to_hex()[0..6].to_string());
+            println!("topic: {}", &topic.to_hex()[0..6]);
 
             for ((author, log_id), operations) in logs {
                 println!(

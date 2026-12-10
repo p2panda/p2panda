@@ -119,9 +119,9 @@ mod tests {
         }
     }
 
-    impl Into<Operation> for u64 {
-        fn into(self) -> Operation {
-            Operation(self)
+    impl From<u64> for Operation {
+        fn from(val: u64) -> Self {
+            Operation(val)
         }
     }
 

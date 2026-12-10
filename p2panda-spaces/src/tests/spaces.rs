@@ -309,7 +309,7 @@ async fn add_member_to_space() {
     ));
 
     // Orderer states have been updated.
-    let y = manager.get_space_state(&space_id).await.unwrap().unwrap();
+    let y = manager.get_space_state(space_id).await.unwrap().unwrap();
     assert_eq!(vec![message_04.hash()], y.encryption_y.orderer.heads());
 
     let groups_y = manager.get_global_groups_state().await.unwrap();
@@ -485,7 +485,7 @@ async fn add_pull_member_to_space() {
         groups_y.inner.heads(&[*group_id])
     );
 
-    let y = manager.get_space_state(&space_id).await.unwrap().unwrap();
+    let y = manager.get_space_state(space_id).await.unwrap().unwrap();
     // Encryption order has been updated.
     assert_eq!(vec![message_04.hash()], y.encryption_y.orderer.heads());
 }
@@ -1380,7 +1380,7 @@ async fn events() {
     // Test basic expected event types.
     let mut all_bob_events = vec![];
     for (idx, message) in alice_messages.iter().enumerate() {
-        bob.persist_operation(&message).await.unwrap();
+        bob.persist_operation(message).await.unwrap();
         let bob_events = bob_manager.process(message).await.unwrap();
         all_bob_events.extend(bob_events.clone());
         match idx {
@@ -1610,7 +1610,7 @@ async fn repair_space() {
 
     // Trigger repair of the space.
     let messages: Vec<_> = alice_manager
-        .repair_spaces(&vec![space_id])
+        .repair_spaces(&[space_id])
         .await
         .unwrap()
         .into_iter()
@@ -1622,7 +1622,7 @@ async fn repair_space() {
     // Alice's space members now contain Claire (the space was repaired).
     let space = alice_manager.space(space_id).joined().await.unwrap();
     let mut members = space.members().await.unwrap();
-    members.sort_by(|(actor_a, _), (actor_b, _)| actor_a.cmp(actor_b));
+    members.sort_by_key(|(actor_a, _)| *actor_a);
     let expected_members = vec![
         (alice_id, Access::manage()),
         (bob_id, Access::read()),
@@ -1643,7 +1643,7 @@ async fn repair_space() {
     // Bob now knows about the space and has correct members.
     let space = bob_manager.space(space_id).joined().await.unwrap();
     let mut members = space.members().await.unwrap();
-    members.sort_by(|(actor_a, _), (actor_b, _)| actor_a.cmp(actor_b));
+    members.sort_by_key(|(actor_a, _)| *actor_a);
     assert_eq!(members, expected_members);
 }
 
@@ -1728,7 +1728,7 @@ async fn duplicate_auth_state_references() {
 
     // Trigger repair of the space.
     let messages: Vec<_> = alice_manager
-        .repair_spaces(&vec![space_id])
+        .repair_spaces(&[space_id])
         .await
         .unwrap()
         .into_iter()
@@ -1761,7 +1761,7 @@ async fn duplicate_auth_state_references() {
 
     // Trigger repair of the space.
     let messages: Vec<_> = bob_manager
-        .repair_spaces(&vec![space_id])
+        .repair_spaces(&[space_id])
         .await
         .unwrap()
         .into_iter()
@@ -2159,7 +2159,7 @@ async fn promote_demote() {
     // Bob receives the same events.
     let mut all_bob_events = vec![];
     for (idx, message) in alice_messages.iter().enumerate() {
-        bob.persist_operation(&message).await.unwrap();
+        bob.persist_operation(message).await.unwrap();
         let bob_events = bob_manager.process(message).await.unwrap();
         all_bob_events.extend(bob_events.clone());
         match idx {
