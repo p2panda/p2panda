@@ -36,10 +36,10 @@ test_utils = [
 arbitrary = { version = "1.4.2", optional = true, features = ["derive"] }
 blake3 = { workspace = true }
 cbor-core = { version = "0.10.1", features = ["serde"] }
-ed25519-dalek = { version = "2.2.0", features = ["rand_core"] }
+ed25519-dalek = { version = "3.0.0", features = ["rand_core"] }
 hex = { workspace = true, features = ["serde"] }
 mock_instant = { workspace = true, optional = true }
-rand = "0.8.5"
+rand = { workspace = true }
 serde = { workspace = true, features = ["derive"] }
 serde_bytes = { workspace = true }
 thiserror = { workspace = true }
