@@ -4,8 +4,7 @@ use std::collections::HashSet;
 use std::time::Duration;
 
 use p2panda_core::SigningKey;
-use rand::SeedableRng;
-use rand_chacha::ChaCha20Rng;
+use p2panda_core::rng::Rng;
 
 use crate::address_book::test_utils::{TestNodeId, TestNodeInfo, current_timestamp};
 use crate::address_book::{AddressBookStore, NodeInfo};
@@ -201,7 +200,7 @@ async fn remove_outdated_node_infos() {
 async fn sample_random_nodes() {
     let store = SqliteStore::temporary().await;
 
-    let mut rng = ChaCha20Rng::from_seed([1; 32]);
+    let mut rng = Rng::from_seed([1; 32]);
 
     let permit = store.begin().await.unwrap();
 
@@ -267,7 +266,7 @@ fn encode_non_canonical(info: &TestNodeInfo) -> Vec<u8> {
 
 #[tokio::test]
 async fn decode_legacy_non_canonical_node_info() {
-    let mut rng = ChaCha20Rng::from_seed([1; 32]);
+    let mut rng = Rng::from_seed([1; 32]);
 
     let node_id = SigningKey::generate().verifying_key();
     let node_info = TestNodeInfo::new(node_id).with_random_address(&mut rng);

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
-use p2panda_encryption::Rng;
+use p2panda_core::rng::Rng;
 use p2panda_encryption::crypto::x25519::SecretKey;
 use p2panda_encryption::key_bundle::Lifetime;
 use p2panda_encryption::key_manager::KeyManager;
@@ -13,9 +13,9 @@ async fn set_get_pre_key_secret() {
     let store = SqliteStore::temporary().await;
 
     // Initialise key manager with prekey bundles.
-    let rng = Rng::from_seed([7; 32]);
+    let mut rng = Rng::from_seed([7; 32]);
     let lifetime = Lifetime::default();
-    let identity_secret = SecretKey::from_rng(&rng).unwrap();
+    let identity_secret = SecretKey::from_rng(&mut rng);
     let key_manager =
         KeyManager::init_and_generate_prekey(&identity_secret, lifetime, &rng).unwrap();
 

@@ -4,8 +4,7 @@ use std::hash::Hash as StdHash;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use p2panda_core::VerifyingKey;
-use rand::RngExt;
-use rand_chacha::ChaCha20Rng;
+use rand::{CryptoRng, RngExt};
 use serde::{Deserialize, Serialize};
 
 use crate::address_book::traits::NodeInfo;
@@ -59,7 +58,7 @@ impl TestNodeInfo {
         self
     }
 
-    pub fn with_random_address(mut self, rng: &mut ChaCha20Rng) -> Self {
+    pub fn with_random_address<R: CryptoRng + ?Sized>(mut self, rng: &mut R) -> Self {
         self.transports = Some(TestTransportInfo {
             timestamp: current_timestamp(),
             address: {
