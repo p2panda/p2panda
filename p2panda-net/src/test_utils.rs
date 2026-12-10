@@ -164,7 +164,7 @@ impl TestNode {
     ) -> Self {
         let client = TestClient::new(
             // The identity of the "author" or client has a different private key from the node.
-            SigningKey::from_bytes(&args.rng.random::<[u8; 32]>()),
+            SigningKey::from_rng(&mut args.rng),
         )
         .await;
 
@@ -193,6 +193,7 @@ impl TestNode {
 
         let discovery = Discovery::builder(address_book.clone(), endpoint.clone())
             .config(args.discovery_config.clone())
+            .rng(&mut args.rng)
             .spawn()
             .await
             .unwrap();

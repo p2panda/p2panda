@@ -2,6 +2,7 @@
 
 use std::fmt::Debug;
 
+use p2panda_core::rng::Rng;
 use p2panda_core::{SigningKey, Topic};
 use p2panda_store::SqliteStore;
 use serde::{Deserialize, Serialize};
@@ -67,12 +68,15 @@ where
     /// establish encrypted connections with network peers. The public half of the keypair serves
     /// as the public identifier of this node (also referred to as the [`NodeId`]).
     ///
+    /// The [`Rng`] is used by the network protocols requiring randomness.
+    ///
     /// An [`IrohNetworkError`] is returned if spawning is unsuccessful due to a network or
     /// store-related failure.
     #[allow(unused)]
     pub async fn spawn(
         config: IrohNetworkConfig,
         signing_key: SigningKey,
+        mut rng: Rng,
         store: SqliteStore,
         sync_block_list: SyncBlockList,
     ) -> Result<Self, IrohNetworkError<E>> {
@@ -110,6 +114,7 @@ where
 
         let discovery = Discovery::builder(address_book.clone(), endpoint.clone())
             .config(config.discovery)
+            .rng(&mut rng)
             .spawn()
             .await?;
 

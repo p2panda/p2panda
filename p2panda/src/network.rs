@@ -3,6 +3,7 @@
 use std::collections::HashSet;
 use std::fmt::Debug;
 
+use p2panda_core::rng::Rng;
 use p2panda_core::{SigningKey, Topic};
 use p2panda_net::address_book::AddressBookError;
 use p2panda_net::addrs::{NodeInfo, TrustedTransportInfo};
@@ -72,8 +73,11 @@ impl Network {
             MdnsDiscoveryMode::Disabled => None,
         };
 
+        let mut rng = Rng::default();
+
         let discovery = Discovery::builder(address_book.clone(), endpoint.clone())
             .config(config.discovery)
+            .rng(&mut rng)
             .spawn()
             .await?;
 
