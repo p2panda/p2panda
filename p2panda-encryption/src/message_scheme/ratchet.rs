@@ -207,7 +207,8 @@ pub enum RatchetError {
 
 #[cfg(test)]
 mod tests {
-    use crate::Rng;
+    use p2panda_core::rng::Rng;
+
     use crate::crypto::Secret;
 
     use super::{DecryptionRatchet, MESSAGE_KEY_SIZE, RatchetError, RatchetSecret};
@@ -216,7 +217,7 @@ mod tests {
     fn ratchet_forward() {
         let rng = Rng::from_seed([1; 32]);
 
-        let update_secret = Secret::from_bytes(rng.random_array::<MESSAGE_KEY_SIZE>().unwrap());
+        let update_secret = Secret::from_bytes(rng.random_array::<MESSAGE_KEY_SIZE>());
 
         let ratchet = RatchetSecret::init(update_secret);
         let (ratchet, generation, secret_0) = RatchetSecret::ratchet_forward(ratchet).unwrap();
@@ -235,7 +236,7 @@ mod tests {
     fn forward_secrecy() {
         let rng = Rng::from_seed([1; 32]);
 
-        let update_secret = Secret::from_bytes(rng.random_array::<MESSAGE_KEY_SIZE>().unwrap());
+        let update_secret = Secret::from_bytes(rng.random_array::<MESSAGE_KEY_SIZE>());
 
         let ooo_tolerance = 4;
         let max_forward = 100;
@@ -302,7 +303,7 @@ mod tests {
     fn out_of_order() {
         let rng = Rng::from_seed([1; 32]);
 
-        let update_secret = Secret::from_bytes(rng.random_array::<MESSAGE_KEY_SIZE>().unwrap());
+        let update_secret = Secret::from_bytes(rng.random_array::<MESSAGE_KEY_SIZE>());
 
         let max_forward = 3;
         let ooo_tolerance = 3;

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
-use crate::Rng;
+use p2panda_core::rng::Rng;
+
 use crate::message_scheme::dcgka::{Dcgka, ProcessInput};
 use crate::message_scheme::test_utils::dcgka::{
     AssertableDcgka, ExpectedMembers, assert_direct_message, assert_members_view, init_dcgka_state,

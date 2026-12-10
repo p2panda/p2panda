@@ -108,7 +108,8 @@ pub enum HpkeError {
 
 #[cfg(test)]
 mod tests {
-    use crate::crypto::Rng;
+    use p2panda_core::rng::Rng;
+
     use crate::crypto::x25519::SecretKey;
 
     use super::{HpkeError, hpke_open, hpke_seal};
@@ -117,7 +118,7 @@ mod tests {
     fn seal_and_open() {
         let rng = Rng::from_seed([1; 32]);
 
-        let secret_key = SecretKey::from_bytes(rng.random_array().unwrap());
+        let secret_key = SecretKey::from_bytes(rng.random_array());
         let verifying_key = secret_key.verifying_key().unwrap();
 
         let info = b"some info";
@@ -133,7 +134,7 @@ mod tests {
     fn decryption_failed() {
         let rng = Rng::from_seed([1; 32]);
 
-        let valid_secret_key = SecretKey::from_bytes(rng.random_array().unwrap());
+        let valid_secret_key = SecretKey::from_bytes(rng.random_array());
         let verifying_key = valid_secret_key.verifying_key().unwrap();
 
         let info = b"some info";
@@ -142,7 +143,7 @@ mod tests {
             hpke_seal(&verifying_key, Some(info), Some(aad), b"Hello, Panda!").unwrap();
 
         // Invalid secret key.
-        let invalid_secret_key = SecretKey::from_bytes(rng.random_array().unwrap());
+        let invalid_secret_key = SecretKey::from_bytes(rng.random_array());
         let result = hpke_open(&ciphertext, &invalid_secret_key, Some(info), Some(aad));
         std::assert_matches!(result, Err(HpkeError::Decryption(_)));
 

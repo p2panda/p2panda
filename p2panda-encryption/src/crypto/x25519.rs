@@ -5,11 +5,11 @@ use std::fmt;
 use std::hash::Hash as StdHash;
 
 use curve25519_dalek::scalar::clamp_integer;
+use rand::{CryptoRng, RngExt};
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
 use crate::crypto::Secret;
-use crate::{Rng, RngError};
 
 /// 256-bit secret key size.
 pub const SECRET_KEY_SIZE: usize = 32;
@@ -35,8 +35,8 @@ impl SecretKey {
         SecretKey(Secret::from_bytes(clamp_integer(bytes)))
     }
 
-    pub fn from_rng(rng: &Rng) -> Result<Self, RngError> {
-        Ok(Self::from_bytes(rng.random_array()?))
+    pub fn from_rng<R: CryptoRng + ?Sized>(rng: &mut R) -> Self {
+        Self::from_bytes(rng.random())
     }
 
     pub(crate) fn as_bytes(&self) -> &[u8; SECRET_KEY_SIZE] {
@@ -96,7 +96,7 @@ pub enum X25519Error {
 
 #[cfg(test)]
 mod tests {
-    use crate::crypto::Rng;
+    use p2panda_core::rng::Rng;
 
     use super::SecretKey;
 
@@ -104,10 +104,10 @@ mod tests {
     fn diffie_hellmann() {
         let rng = Rng::from_seed([1; 32]);
 
-        let alice_secret_key = SecretKey::from_bytes(rng.random_array().unwrap());
+        let alice_secret_key = SecretKey::from_bytes(rng.random_array());
         let alice_verifying_key = alice_secret_key.verifying_key().unwrap();
 
-        let bob_secret_key = SecretKey::from_bytes(rng.random_array().unwrap());
+        let bob_secret_key = SecretKey::from_bytes(rng.random_array());
         let bob_verifying_key = bob_secret_key.verifying_key().unwrap();
 
         let alice_shared_secret = alice_secret_key

@@ -23,7 +23,8 @@ pub fn decrypt_data(
 
 #[cfg(test)]
 mod tests {
-    use crate::Rng;
+    use p2panda_core::rng::Rng;
+
     use crate::crypto::xchacha20::XAeadNonce;
     use crate::data_scheme::GroupSecret;
 
@@ -34,7 +35,7 @@ mod tests {
         let rng = Rng::from_seed([1; 32]);
 
         let group_secret = GroupSecret::from_rng(&rng).unwrap();
-        let nonce: XAeadNonce = rng.random_array().unwrap();
+        let nonce: XAeadNonce = rng.random_array();
 
         let message = encrypt_data(b"Service! Service!", &group_secret, nonce).unwrap();
         let receive = decrypt_data(&message, &group_secret, nonce).unwrap();

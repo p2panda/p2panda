@@ -7,12 +7,12 @@
 //! receive it even when the network is unstable or peers are longer offline.
 use std::collections::HashMap;
 
+use p2panda_core::rng::Rng;
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
 use crate::crypto::x25519::{PublicKey, SecretKey, X25519Error};
 use crate::crypto::xeddsa::{XEdDSAError, XSignature};
-use crate::crypto::{Rng, RngError};
 use crate::key_bundle::{
     Lifetime, LongTermKeyBundle, OneTimeKeyBundle, OneTimePreKey, OneTimePreKeyId, PreKey,
     PreKeyId, latest_prekey,
@@ -116,7 +116,7 @@ impl PreKeyBundle {
         lifetime: Lifetime,
         rng: &Rng,
     ) -> Result<Self, KeyManagerError> {
-        let secret = SecretKey::from_bytes(rng.random_array()?);
+        let secret = SecretKey::from_bytes(rng.random_array());
         let prekey = PreKey::new(secret.verifying_key()?, lifetime);
         let signature = prekey.sign(identity_secret, rng)?;
 
@@ -257,7 +257,7 @@ impl PreKeyManager for KeyManager {
             .latest()
             .ok_or(KeyManagerError::NoPreKeysAvailable)?;
 
-        let onetime_secret = SecretKey::from_bytes(rng.random_array()?);
+        let onetime_secret = SecretKey::from_bytes(rng.random_array());
         let onetime_key = OneTimePreKey::new(onetime_secret.verifying_key()?, y.onetime_next_id);
 
         {
@@ -304,9 +304,6 @@ impl PreKeyManager for KeyManager {
 #[derive(Debug, Error)]
 pub enum KeyManagerError {
     #[error(transparent)]
-    Rng(#[from] RngError),
-
-    #[error(transparent)]
     XEdDSA(#[from] XEdDSAError),
 
     #[error(transparent)]
@@ -326,7 +323,8 @@ pub enum KeyManagerError {
 mod tests {
     use std::time::{SystemTime, UNIX_EPOCH};
 
-    use crate::crypto::Rng;
+    use p2panda_core::rng::Rng;
+
     use crate::crypto::x25519::SecretKey;
     use crate::key_bundle::Lifetime;
     use crate::key_manager::KeyManagerError;
@@ -338,7 +336,7 @@ mod tests {
     fn generate_onetime_keys() {
         let rng = Rng::from_seed([1; 32]);
 
-        let identity_secret = SecretKey::from_bytes(rng.random_array().unwrap());
+        let identity_secret = SecretKey::from_bytes(rng.random_array());
         let state =
             KeyManager::init_and_generate_prekey(&identity_secret, Lifetime::default(), &rng)
                 .unwrap();
@@ -414,7 +412,7 @@ mod tests {
             .expect("SystemTime before UNIX EPOCH!")
             .as_secs();
 
-        let identity_secret = SecretKey::from_bytes(rng.random_array().unwrap());
+        let identity_secret = SecretKey::from_bytes(rng.random_array());
 
         let y = KeyManager::init_and_generate_prekey(
             &identity_secret,
@@ -448,7 +446,7 @@ mod tests {
             .expect("SystemTime before UNIX EPOCH!")
             .as_secs();
 
-        let identity_secret = SecretKey::from_bytes(rng.random_array().unwrap());
+        let identity_secret = SecretKey::from_bytes(rng.random_array());
 
         // Initialise key manager with one invalid key bundle.
         let y = KeyManager::init_and_generate_prekey(

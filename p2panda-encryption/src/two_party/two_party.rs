@@ -5,12 +5,12 @@ use std::collections::HashMap;
 use std::marker::PhantomData;
 
 use p2panda_core::cbor::{DecodeError, EncodeError, decode_cbor, encode_cbor};
+use p2panda_core::rng::Rng;
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
 use crate::crypto::hpke::{HpkeCiphertext, HpkeError, hpke_open, hpke_seal};
 use crate::crypto::x25519::{PublicKey, SecretKey, X25519Error};
-use crate::crypto::{Rng, RngError};
 use crate::key_bundle::{LongTermKeyBundle, OneTimeKeyBundle, PreKeyId};
 use crate::key_manager::KeyManager;
 use crate::traits::{IdentityManager, KeyBundle, PreKeyManager};
@@ -380,10 +380,10 @@ impl<KMG, KB> TwoParty<KMG, KB> {
     /// This material is sent as part of the encrypted ciphertext, attached next to the actual
     /// secret message. Each party prepares the received keys to be available for future rounds.
     fn generate_keys(rng: &Rng) -> TwoPartyResult<(NewKeysForUs, NewKeysForThem)> {
-        let our_new_secret = SecretKey::from_bytes(rng.random_array()?);
+        let our_new_secret = SecretKey::from_bytes(rng.random_array());
         let our_new_verifying_key = our_new_secret.verifying_key()?;
 
-        let their_new_secret = SecretKey::from_bytes(rng.random_array()?);
+        let their_new_secret = SecretKey::from_bytes(rng.random_array());
         let their_new_verifying_key = their_new_secret.verifying_key()?;
 
         Ok((
@@ -420,9 +420,6 @@ pub enum TwoPartyError {
     X3dh(#[from] X3dhError),
 
     #[error(transparent)]
-    Rng(#[from] RngError),
-
-    #[error(transparent)]
     Encode(#[from] EncodeError),
 
     #[error(transparent)]
@@ -446,7 +443,8 @@ pub enum TwoPartyError {
 
 #[cfg(test)]
 mod tests {
-    use crate::crypto::Rng;
+    use p2panda_core::rng::Rng;
+
     use crate::crypto::x25519::SecretKey;
     use crate::key_bundle::Lifetime;
     use crate::key_manager::KeyManager;
@@ -460,14 +458,14 @@ mod tests {
 
         // Alice generates their key material.
 
-        let alice_identity_secret = SecretKey::from_bytes(rng.random_array().unwrap());
+        let alice_identity_secret = SecretKey::from_bytes(rng.random_array());
         let alice_manager =
             KeyManager::init_and_generate_prekey(&alice_identity_secret, Lifetime::default(), &rng)
                 .unwrap();
 
         // Bob generates their key material.
 
-        let bob_identity_secret = SecretKey::from_bytes(rng.random_array().unwrap());
+        let bob_identity_secret = SecretKey::from_bytes(rng.random_array());
         let bob_manager =
             KeyManager::init_and_generate_prekey(&bob_identity_secret, Lifetime::default(), &rng)
                 .unwrap();
@@ -646,14 +644,14 @@ mod tests {
 
         // Alice generates their long-term key material.
 
-        let alice_identity_secret = SecretKey::from_bytes(rng.random_array().unwrap());
+        let alice_identity_secret = SecretKey::from_bytes(rng.random_array());
         let alice_manager =
             KeyManager::init_and_generate_prekey(&alice_identity_secret, Lifetime::default(), &rng)
                 .unwrap();
 
         // Bob generates their long-term key material.
 
-        let bob_identity_secret = SecretKey::from_bytes(rng.random_array().unwrap());
+        let bob_identity_secret = SecretKey::from_bytes(rng.random_array());
         let bob_manager =
             KeyManager::init_and_generate_prekey(&bob_identity_secret, Lifetime::default(), &rng)
                 .unwrap();
@@ -720,14 +718,14 @@ mod tests {
 
         // Alice generates their key material.
 
-        let alice_identity_secret = SecretKey::from_bytes(rng.random_array().unwrap());
+        let alice_identity_secret = SecretKey::from_bytes(rng.random_array());
         let alice_manager =
             KeyManager::init_and_generate_prekey(&alice_identity_secret, Lifetime::default(), &rng)
                 .unwrap();
 
         // Bob generates their key material.
 
-        let bob_identity_secret = SecretKey::from_bytes(rng.random_array().unwrap());
+        let bob_identity_secret = SecretKey::from_bytes(rng.random_array());
         let bob_manager =
             KeyManager::init_and_generate_prekey(&bob_identity_secret, Lifetime::default(), &rng)
                 .unwrap();

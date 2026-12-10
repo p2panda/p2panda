@@ -2,7 +2,8 @@
 
 use std::collections::{HashMap, VecDeque};
 
-use crate::Rng;
+use p2panda_core::rng::Rng;
+
 use crate::key_manager::KeyManager;
 use crate::key_registry::KeyRegistry;
 use crate::message_scheme::GroupError;

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
-use crate::crypto::Rng;
+use p2panda_core::rng::Rng;
+
 use crate::crypto::x25519::SecretKey;
 use crate::data_scheme::dcgka::{Dcgka, DcgkaError, DcgkaState, GroupSecretOutput, ProcessInput};
 use crate::data_scheme::group_secret::SecretBundle;
@@ -29,7 +30,7 @@ fn group_operations() {
 
     // Alice initialises their key material.
 
-    let alice_identity_secret = SecretKey::from_bytes(rng.random_array().unwrap());
+    let alice_identity_secret = SecretKey::from_bytes(rng.random_array());
 
     let alice_dgm = TestDgm::init(alice);
     let alice_pki = KeyRegistry::init();
@@ -41,7 +42,7 @@ fn group_operations() {
 
     // Bob initialises their key material.
 
-    let bob_identity_secret = SecretKey::from_bytes(rng.random_array().unwrap());
+    let bob_identity_secret = SecretKey::from_bytes(rng.random_array());
 
     let bob_dgm = TestDgm::init(bob);
     let bob_pki = KeyRegistry::init();
@@ -53,7 +54,7 @@ fn group_operations() {
 
     // Charlie initialises their key material.
 
-    let charlie_identity_secret = SecretKey::from_bytes(rng.random_array().unwrap());
+    let charlie_identity_secret = SecretKey::from_bytes(rng.random_array());
 
     let charlie_dgm = TestDgm::init(charlie);
     let charlie_pki = KeyRegistry::init();
@@ -417,7 +418,7 @@ fn not_required_key_bundle_on_process_create() {
 
     // Alice initialises their key material.
 
-    let alice_identity_secret = SecretKey::from_bytes(rng.random_array().unwrap());
+    let alice_identity_secret = SecretKey::from_bytes(rng.random_array());
 
     let alice_dgm = TestDgm::init(alice);
     let alice_pki = KeyRegistry::init();
@@ -429,7 +430,7 @@ fn not_required_key_bundle_on_process_create() {
 
     // Bob initialises their key material.
 
-    let bob_identity_secret = SecretKey::from_bytes(rng.random_array().unwrap());
+    let bob_identity_secret = SecretKey::from_bytes(rng.random_array());
 
     let bob_dgm = TestDgm::init(bob);
     let bob_pki = KeyRegistry::init();
@@ -525,7 +526,7 @@ fn not_required_key_bundle_on_process_add() {
 
     // Alice initialises their key material.
 
-    let alice_identity_secret = SecretKey::from_bytes(rng.random_array().unwrap());
+    let alice_identity_secret = SecretKey::from_bytes(rng.random_array());
 
     let alice_dgm = TestDgm::init(alice);
     let alice_pki = KeyRegistry::init();
@@ -537,7 +538,7 @@ fn not_required_key_bundle_on_process_add() {
 
     // Bob initialises their key material.
 
-    let bob_identity_secret = SecretKey::from_bytes(rng.random_array().unwrap());
+    let bob_identity_secret = SecretKey::from_bytes(rng.random_array());
 
     let bob_dgm = TestDgm::init(bob);
     let bob_pki = KeyRegistry::init();

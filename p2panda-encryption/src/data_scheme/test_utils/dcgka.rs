@@ -2,7 +2,8 @@
 
 use std::collections::HashMap;
 
-use crate::Rng;
+use p2panda_core::rng::Rng;
+
 use crate::crypto::x25519::SecretKey;
 use crate::data_scheme::dcgka::{Dcgka, DcgkaState};
 use crate::data_scheme::test_utils::dgm::TestDgm;
@@ -34,7 +35,7 @@ pub fn init_dcgka_state<const N: usize>(
 
     // Generate a pre-key bundle for each other member of the group.
     for id in member_ids {
-        let identity_secret = SecretKey::from_bytes(rng.random_array().unwrap());
+        let identity_secret = SecretKey::from_bytes(rng.random_array());
         let manager =
             KeyManager::init_and_generate_prekey(&identity_secret, Lifetime::default(), rng)
                 .unwrap();

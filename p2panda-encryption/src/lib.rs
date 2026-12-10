@@ -47,5 +47,3 @@ mod ordering;
 pub mod test_utils;
 pub mod traits;
 pub mod two_party;
-
-pub use crypto::{Rng, RngError};

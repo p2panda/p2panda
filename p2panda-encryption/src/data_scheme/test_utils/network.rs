@@ -2,7 +2,8 @@
 
 use std::collections::{HashMap, HashSet, VecDeque};
 
-use crate::crypto::Rng;
+use p2panda_core::rng::Rng;
+
 use crate::data_scheme::ControlMessage;
 use crate::data_scheme::group::{EncryptionGroup, GroupOutput, GroupState};
 use crate::data_scheme::group_secret::SecretBundle;
