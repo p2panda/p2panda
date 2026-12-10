@@ -4,7 +4,7 @@ use std::collections::{HashMap, HashSet};
 use std::marker::PhantomData;
 
 use p2panda_auth::traits::Conditions;
-use p2panda_encryption::Rng;
+use p2panda_core::rng::Rng;
 use p2panda_encryption::data_scheme::SecretBundleState;
 use p2panda_encryption::data_scheme::dcgka::DcgkaState;
 use p2panda_encryption::key_bundle::LongTermKeyBundle;

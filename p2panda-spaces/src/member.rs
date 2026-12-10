@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
 use p2panda_core::cbor::encode_cbor;
+use p2panda_core::rng::Rng;
 use p2panda_core::{Signature, VerifyingKey};
-use p2panda_encryption::Rng;
 use p2panda_encryption::crypto::x25519::PublicKey;
 use p2panda_encryption::crypto::xeddsa::{XSignature, xeddsa_sign, xeddsa_verify};
 use p2panda_encryption::key_bundle::{KeyBundleError, Lifetime, LongTermKeyBundle, PreKey};
@@ -218,7 +218,7 @@ pub enum MemberError {
 
 #[cfg(test)]
 mod tests {
-    use p2panda_encryption::Rng;
+    use p2panda_core::rng::Rng;
     use p2panda_encryption::key_bundle::{Lifetime, LongTermKeyBundle, PreKey};
 
     use crate::Credentials;
@@ -227,8 +227,8 @@ mod tests {
 
     #[test]
     fn verify_integrity() {
-        let rng = Rng::from_seed([1; 32]);
-        let credentials = Credentials::from_rng(&rng).unwrap();
+        let mut rng = Rng::from_seed([1; 32]);
+        let credentials = Credentials::from_rng(&mut rng);
 
         let key_bundle = {
             let prekey = PreKey::new(
@@ -250,7 +250,7 @@ mod tests {
         // Member id / verifying key is not matching signatures.
         let mut invalid_member = member.clone();
         invalid_member.id = {
-            let credentials = Credentials::from_rng(&rng).unwrap();
+            let credentials = Credentials::from_rng(&mut rng);
             credentials.verifying_key()
         };
         assert!(invalid_member.verify().is_err());
@@ -258,8 +258,8 @@ mod tests {
 
     #[test]
     fn encoding_decoding_roundtrip() {
-        let rng = Rng::from_seed([1; 32]);
-        let credentials = Credentials::from_rng(&rng).unwrap();
+        let mut rng = Rng::from_seed([1; 32]);
+        let credentials = Credentials::from_rng(&mut rng);
 
         let key_bundle = {
             let prekey = PreKey::new(
@@ -288,8 +288,8 @@ mod tests {
 
     #[test]
     fn replay_key_bundles() {
-        let rng = Rng::from_seed([1; 32]);
-        let credentials = Credentials::from_rng(&rng).unwrap();
+        let mut rng = Rng::from_seed([1; 32]);
+        let credentials = Credentials::from_rng(&mut rng);
 
         let key_bundle_1 = {
             let prekey = PreKey::new(

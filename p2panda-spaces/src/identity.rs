@@ -6,11 +6,11 @@ use std::marker::PhantomData;
 
 use p2panda_auth::traits::Conditions;
 use p2panda_core::VerifyingKey;
+use p2panda_core::rng::Rng;
 use p2panda_encryption::key_bundle::{KeyBundleError, Lifetime, LongTermKeyBundle};
 use p2panda_encryption::key_manager::{KeyManager, KeyManagerError, KeyManagerState};
 use p2panda_encryption::key_registry::{KeyRegistry, KeyRegistryError, KeyRegistryState};
 use p2panda_encryption::traits::{KeyBundle, PreKeyManager};
-use p2panda_encryption::{Rng, RngError};
 use thiserror::Error;
 
 use crate::event::Event;
@@ -206,9 +206,6 @@ where
     KeyRegistry(#[from] KeyRegistryError),
 
     #[error(transparent)]
-    Rng(#[from] RngError),
-
-    #[error(transparent)]
     KeyBundle(#[from] KeyBundleError),
 
     #[error(transparent)]
@@ -222,7 +219,7 @@ where
 mod tests {
     use std::time::Duration;
 
-    use p2panda_encryption::Rng;
+    use p2panda_core::rng::Rng;
     use p2panda_encryption::key_bundle::LongTermKeyBundle;
     use p2panda_encryption::key_manager::{KeyManager, KeyManagerState};
     use p2panda_encryption::key_registry::{KeyRegistry, KeyRegistryState};
@@ -243,8 +240,8 @@ mod tests {
 
     #[test]
     fn rotate_returns_valid_member() {
-        let rng = Rng::from_seed([1; 32]);
-        let credentials = Credentials::from_rng(&rng).unwrap();
+        let mut rng = Rng::from_seed([1; 32]);
+        let credentials = Credentials::from_rng(&mut rng);
         let identity_manager = TestIdentityManager::new(Config::default());
 
         let (key_manager_y, key_registry_y) = init_keys(&credentials);
@@ -271,13 +268,13 @@ mod tests {
 
     #[test]
     fn process_key_bundle_registers_member() {
-        let alice_rng = Rng::from_seed([1; 32]);
-        let alice_credentials = Credentials::from_rng(&alice_rng).unwrap();
+        let mut alice_rng = Rng::from_seed([1; 32]);
+        let alice_credentials = Credentials::from_rng(&mut alice_rng);
         let alice_identity_manager = TestIdentityManager::new(Config::default());
         let (_, alice_key_registry_y) = init_keys(&alice_credentials);
 
-        let bob_rng = Rng::from_seed([2; 32]);
-        let bob_credentials = Credentials::from_rng(&bob_rng).unwrap();
+        let mut bob_rng = Rng::from_seed([2; 32]);
+        let bob_credentials = Credentials::from_rng(&mut bob_rng);
         let bob_identity_manager = TestIdentityManager::new(Config::default());
         let (bob_key_manager_y, bob_key_registry_y) = init_keys(&bob_credentials);
         let bob_id = bob_credentials.verifying_key();
@@ -306,8 +303,8 @@ mod tests {
 
     #[test]
     fn rotation_due_when_about_to_expire() {
-        let rng = Rng::from_seed([1; 32]);
-        let credentials = Credentials::from_rng(&rng).unwrap();
+        let mut rng = Rng::from_seed([1; 32]);
+        let credentials = Credentials::from_rng(&mut rng);
         let mut alice_identity_manager = TestIdentityManager::new(Config::default());
 
         let (key_manager_y, key_registry_y) = init_keys(&credentials);
