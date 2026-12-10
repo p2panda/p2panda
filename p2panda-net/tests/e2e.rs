@@ -28,10 +28,10 @@ async fn gossip_and_sync_with_same_topic() {
 
     // Panda waits for Penguin to send something.
     let panda_gossip_task = tokio::spawn(async move {
-        while let Some(Ok(bytes)) = panda_gossip_rx.next().await {
-            return Some(bytes);
+        match panda_gossip_rx.next().await {
+            Some(Ok(bytes)) => Some(bytes),
+            _ => None,
         }
-        None
     });
 
     // Subscribe to sync topic to receive (eventually consistent) messages.

@@ -129,7 +129,7 @@ impl Protocol for FailingSyncProtocol {
             SyncBehaviour::Panic => panic!(),
             SyncBehaviour::Error => Err(SyncError::UnexpectedFailure),
             SyncBehaviour::Wait => {
-                while let Some(_) = stream.next().await {}
+                while stream.next().await.is_some() {}
                 Err(SyncError::UnexpectedFailure)
             }
         }

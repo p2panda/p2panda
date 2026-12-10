@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
-use std::cell::RefCell;
 use std::convert::Infallible;
 use std::marker::PhantomData;
 use std::sync::atomic::AtomicU64;
@@ -19,7 +18,7 @@ use super::*;
 /// Processor turning all strings into UPPERCASE.
 #[derive(Default)]
 struct UppercaseProcessor {
-    outputs: RefCell<AsyncBuffer<String>>,
+    outputs: AsyncBuffer<String>,
 }
 
 impl Processor<String> for UppercaseProcessor {
@@ -28,25 +27,25 @@ impl Processor<String> for UppercaseProcessor {
     type Error = Infallible;
 
     async fn process(&self, input: String) -> Result<(), Self::Error> {
-        self.outputs.borrow_mut().push(input.to_uppercase());
+        self.outputs.push(input.to_uppercase());
         Ok(())
     }
 
     async fn next(&self) -> Result<Self::Output, Self::Error> {
-        Ok(self.outputs.borrow_mut().pop().await)
+        Ok(self.outputs.pop().await)
     }
 }
 
 /// Processor adding a counter to any item.
 struct CounterProcessor<T> {
-    outputs: RefCell<AsyncBuffer<WithCounter<T>>>,
+    outputs: AsyncBuffer<WithCounter<T>>,
     counter: AtomicU64,
 }
 
 impl<T> CounterProcessor<T> {
     pub fn new() -> Self {
         Self {
-            outputs: RefCell::new(AsyncBuffer::new()),
+            outputs: AsyncBuffer::new(),
             counter: AtomicU64::new(0),
         }
     }
@@ -58,12 +57,12 @@ struct WithCounter<T> {
     counter: u64,
 }
 
-impl<T> ToString for WithCounter<T>
+impl<T> std::fmt::Display for WithCounter<T>
 where
-    T: ToString,
+    T: std::fmt::Display,
 {
-    fn to_string(&self) -> String {
-        format!("{}_{}", self.item.to_string(), self.counter)
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{}_{}", self.item, self.counter)
     }
 }
 
@@ -78,14 +77,14 @@ impl<T> Processor<T> for CounterProcessor<T> {
             .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
 
         self.outputs
-            .borrow_mut()
+            
             .push(WithCounter { item, counter });
 
         Ok(())
     }
 
     async fn next(&self) -> Result<Self::Output, Self::Error> {
-        Ok(self.outputs.borrow_mut().pop().await)
+        Ok(self.outputs.pop().await)
     }
 }
 
@@ -93,7 +92,7 @@ impl<T> Processor<T> for CounterProcessor<T> {
 struct SlowProcessor<T> {
     process_delay: Duration,
     next_delay: Duration,
-    output_queue: RefCell<AsyncBuffer<String>>,
+    output_queue: AsyncBuffer<String>,
     should_error: bool,
     _marker: PhantomData<T>,
 }
@@ -106,7 +105,7 @@ where
         Self {
             process_delay: Duration::from_millis(0),
             next_delay: Duration::from_millis(0),
-            output_queue: RefCell::new(AsyncBuffer::new()),
+            output_queue: AsyncBuffer::new(),
             should_error: false,
             _marker: PhantomData,
         }
@@ -144,7 +143,7 @@ where
         }
 
         self.output_queue
-            .borrow_mut()
+            
             .push(format!("processed_{}", input.to_string()));
 
         Ok(())
@@ -157,7 +156,7 @@ where
             return Err("error in next method".to_string());
         }
 
-        Ok(self.output_queue.borrow_mut().pop().await)
+        Ok(self.output_queue.pop().await)
     }
 }
 

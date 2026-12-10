@@ -681,7 +681,7 @@ mod spaces_repair_task {
             if let StreamEvent::Space { members, .. } = event
                 && members.len() == 2 && members.get(&penguin.id()).unwrap() == &AccessLevel::Read {
                     break;
-                };;
+                };
         }
 
         // Penguin now adds a new device to their group.
@@ -714,7 +714,7 @@ mod spaces_repair_task {
                     && members.get(&penguin_mobile.id()).unwrap() == &AccessLevel::Read
                 {
                     break;
-                };;
+                };
         }
 
         let members = panda_space.members().await.unwrap();
@@ -778,7 +778,7 @@ mod spaces_repair_task {
             if let StreamEvent::Space { members, .. } = event
                 && members.len() == 2 && members.get(&penguin.id()).unwrap() == &AccessLevel::Read {
                     break;
-                };;
+                };
         }
 
         // Penguin now adds a new device to their group.
@@ -809,7 +809,7 @@ mod spaces_repair_task {
                     && members.get(&penguin_mobile.id()).unwrap() == &AccessLevel::Read
                 {
                     break;
-                };;
+                };
         }
 
         let members = panda_space.members().await.unwrap();

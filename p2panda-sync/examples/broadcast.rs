@@ -179,6 +179,7 @@ impl Digest<Hash> for Announcement {
 }
 
 #[derive(Clone, Debug)]
+#[allow(clippy::large_enum_variant)]
 enum Message {
     Operation(Topic, AnyOperation),
     Announcement(Announcement),

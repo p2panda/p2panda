@@ -230,7 +230,7 @@ mod tests {
         sessions.close(0).await;
         assert_eq!(rx0.recv().await, Some(ToSync::Close));
         assert_eq!(rx0.try_recv().err(), Some(TryRecvError::Disconnected));
-        assert!(sessions.0.get(&0).is_none());
+        assert!(!sessions.0.contains_key(&0));
         assert_eq!(rx1.try_recv().err(), Some(TryRecvError::Empty));
         assert_eq!(rx2.try_recv().err(), Some(TryRecvError::Empty));
 

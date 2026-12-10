@@ -404,7 +404,7 @@ mod tests {
                 initial_members: vec![],
                 context: SpaceContext {
                     author: self.forge.verifying_key(),
-                    group_id: group_id,
+                    group_id,
                     members: vec![],
                     actors: vec![],
                 },

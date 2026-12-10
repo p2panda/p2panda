@@ -193,9 +193,9 @@ async fn get_log_entries() {
         operation_4,
         operation_5,
     ];
-    for index in 0..=4 {
+    for expected in expected {
         let LogEntry { entry, .. } = log_entries.next().await.unwrap().unwrap();
-        assert_eq!(entry, expected[index].clone().into());
+        assert_eq!(entry, expected.into());
     }
 
     assert!(log_entries.next().await.is_none());
