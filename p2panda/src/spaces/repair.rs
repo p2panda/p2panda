@@ -727,6 +727,7 @@ pub enum SendOperationsError {
 mod tests {
     use std::time::Duration;
 
+    use p2panda_core::rng::Rng;
     use p2panda_spaces::Config;
     use p2panda_store::SqliteStoreBuilder;
 
@@ -750,6 +751,7 @@ mod tests {
             credentials.clone(),
             store.clone(),
             Config::default(),
+            Rng::default(),
         )
         .unwrap();
 
