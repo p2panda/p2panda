@@ -1,11 +1,14 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
 use crate::Rng;
+use crate::key_bundle::OneTimeKeyBundle;
+use crate::key_registry::KeyRegistry;
 use crate::message_scheme::dcgka::{Dcgka, ProcessInput};
 use crate::message_scheme::test_utils::dcgka::{
     AssertableDcgka, ExpectedMembers, assert_direct_message, assert_members_view, init_dcgka_state,
 };
-use crate::test_utils::MessageId;
+use crate::test_utils::{MemberId, MessageId};
+use crate::traits::PreKeyRegistry;
 
 #[test]
 fn group_operations() {
@@ -735,4 +738,44 @@ fn group_operations() {
         test.assert_process_ack(&bob_dcgka_6, &bob_6, bob, charlie, seq);
         (bob_dcgka_6, bob_6)
     };
+}
+
+#[test]
+fn receive_without_sender_prekeys() {
+    // Regression test for issue: <https://github.com/p2panda/p2panda/issues/1635>.
+    let rng = Rng::from_seed([1; 32]);
+
+    let alice = 0;
+    let bob = 1;
+
+    let [alice_dcgka, mut bob_dcgka] = init_dcgka_state([alice, bob], &rng);
+
+    // Bob uses one-time pre-key bundle from Alice.
+    let (pki, bundle) =
+        <KeyRegistry<MemberId> as PreKeyRegistry<MemberId, OneTimeKeyBundle>>::key_bundle(
+            bob_dcgka.pki,
+            &alice,
+        )
+        .unwrap();
+    assert!(bundle.is_some());
+    bob_dcgka.pki = pki;
+
+    let (alice_dcgka_pre, alice_pre) = Dcgka::create(alice_dcgka, vec![alice, bob], &rng).unwrap();
+    let seq = MessageId {
+        sender: alice,
+        seq: 0,
+    };
+    let (_, alice_0) = Dcgka::process_local(alice_dcgka_pre, seq, alice_pre, &rng).unwrap();
+
+    let result = Dcgka::process_remote(
+        bob_dcgka,
+        ProcessInput {
+            seq,
+            sender: alice,
+            direct_message: Some(assert_direct_message(&alice_0.direct_messages, bob)),
+            control_message: alice_0.control_message,
+        },
+        &rng,
+    );
+    assert!(result.is_ok());
 }
