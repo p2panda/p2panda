@@ -336,7 +336,7 @@ pub use p2panda_auth::AccessLevel;
 #[doc(no_inline)]
 pub use p2panda_core::{Cursor, Hash, SigningKey, Topic, VerifyingKey};
 #[doc(no_inline)]
-pub use p2panda_net::iroh_endpoint::{EndpointAddr, RelayUrl};
+pub use p2panda_net::iroh_endpoint::{CaTlsConfig, EndpointAddr, RelayConfig, RelayUrl};
 #[doc(no_inline)]
 pub use p2panda_net::{NetworkId, NodeId};
 #[doc(no_inline)]

@@ -9,6 +9,7 @@ use std::time::Duration;
 
 use iroh::endpoint::{QuicTransportConfig, presets};
 use iroh::protocol::DynProtocolHandler;
+use iroh::tls::CaTlsConfig;
 use p2panda_core::SigningKey;
 use ractor::thread_local::{ThreadLocalActor, ThreadLocalActorSpawner};
 use ractor::{ActorProcessingErr, ActorRef, RpcReplyPort, SupervisionEvent};
@@ -86,6 +87,7 @@ pub struct IrohState {
     signing_key: SigningKey,
     config: IrohConfig,
     relay_map: iroh::RelayMap,
+    ca_tls_config: Option<CaTlsConfig>,
     address_book: AddressBook,
     hooks: EndpointHooksList,
     endpoint: Option<iroh::Endpoint>,
@@ -100,6 +102,7 @@ pub type IrohEndpointArgs = (
     SigningKey,
     IrohConfig,
     iroh::RelayMap,
+    Option<CaTlsConfig>,
     AddressBook,
     EndpointHooksList,
 );
@@ -119,7 +122,7 @@ impl ThreadLocalActor for IrohEndpoint {
         myself: ActorRef<Self::Msg>,
         args: Self::Arguments,
     ) -> Result<Self::State, ActorProcessingErr> {
-        let (network_id, signing_key, config, relay_map, address_book, hooks) = args;
+        let (network_id, signing_key, config, relay_map, ca_tls_config, address_book, hooks) = args;
 
         // Automatically bind iroh endpoint after actor start.
         myself.send_message(ToIrohEndpoint::Bind)?;
@@ -129,6 +132,7 @@ impl ThreadLocalActor for IrohEndpoint {
             signing_key,
             config,
             relay_map,
+            ca_tls_config,
             address_book,
             hooks,
             endpoint: None,
@@ -197,12 +201,20 @@ impl ThreadLocalActor for IrohEndpoint {
                 );
 
                 // Create and bind the endpoint to the socket.
-                let endpoint = iroh::Endpoint::builder(presets::Minimal)
+                let builder = iroh::Endpoint::builder(presets::Minimal)
                     .relay_mode(relay_mode)
                     .address_lookup(address_book_discovery)
                     .secret_key(from_signing_key(state.signing_key.clone()))
                     .transport_config(quic_transport_config)
-                    .hooks(state.hooks.clone())
+                    .hooks(state.hooks.clone());
+
+                // Trust the given certificate authorities for relays, or the system's.
+                let builder = match state.ca_tls_config.clone() {
+                    Some(ca_tls_config) => builder.ca_tls_config(ca_tls_config),
+                    None => builder,
+                };
+
+                let endpoint = builder
                     .bind_addr(socket_address_v4)?
                     .bind_addr(socket_address_v6)?
                     .bind()

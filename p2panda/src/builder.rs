@@ -5,7 +5,7 @@ use std::net::{Ipv4Addr, Ipv6Addr};
 use p2panda_net::addrs::TrustedTransportInfo;
 use p2panda_net::discovery::DiscoveryConfig;
 use p2panda_net::gossip::GossipConfig;
-use p2panda_net::iroh_endpoint::{EndpointAddr, RelayUrl};
+use p2panda_net::iroh_endpoint::{CaTlsConfig, EndpointAddr, RelayConfig, RelayUrl};
 use p2panda_net::utils::from_verifying_key;
 use p2panda_net::{NetworkId, NodeId};
 use p2panda_store::SqliteStore;
@@ -120,8 +120,25 @@ impl NodeBuilder {
     ///
     /// If no relay is given other nodes can only connect to us if a directly-reachable IP address
     /// is available and known to them.
-    pub fn relay_url(mut self, url: RelayUrl) -> Self {
-        self.config.network.relay_urls.insert(url);
+    pub fn relay_url(self, url: RelayUrl) -> Self {
+        self.relay(RelayConfig::from(url))
+    }
+
+    /// Sets a relay server with its full configuration, see [`NodeBuilder::relay_url`].
+    ///
+    /// Besides its URL, the configuration says on which port the relay serves QUIC address
+    /// discovery, or that it serves none, and may carry an authorization token. A relay given by
+    /// URL alone is assumed to serve QUIC address discovery on iroh's default port, and the node
+    /// waits for that probe to answer or time out before it picks a home relay.
+    pub fn relay(mut self, config: RelayConfig) -> Self {
+        self.config.network.relays.push(config);
+        self
+    }
+
+    /// Sets the certificate authorities trusted for TLS connections to relays, in place of the
+    /// system's, for example to trust a relay with a self-signed certificate.
+    pub fn ca_tls_config(mut self, ca_tls_config: CaTlsConfig) -> Self {
+        self.config.network.ca_tls_config = Some(ca_tls_config);
         self
     }
 

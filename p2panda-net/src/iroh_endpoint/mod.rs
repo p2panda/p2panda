@@ -16,7 +16,8 @@ pub(crate) mod user_data;
 
 // Re-export useful iroh types.
 pub use iroh::endpoint::{AfterHandshakeOutcome, BeforeConnectOutcome, EndpointHooks};
-pub use iroh::{EndpointAddr, RelayUrl};
+pub use iroh::tls::CaTlsConfig;
+pub use iroh::{EndpointAddr, RelayConfig, RelayUrl};
 
 pub use api::{Endpoint, EndpointError};
 pub use builder::Builder;

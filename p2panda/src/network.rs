@@ -8,7 +8,9 @@ use p2panda_net::address_book::AddressBookError;
 use p2panda_net::addrs::{NodeInfo, TrustedTransportInfo};
 use p2panda_net::discovery::{DiscoveryConfig, DiscoveryError};
 use p2panda_net::gossip::{GossipConfig, GossipError};
-use p2panda_net::iroh_endpoint::{EndpointAddr, EndpointError, IrohConfig, RelayUrl};
+use p2panda_net::iroh_endpoint::{
+    CaTlsConfig, EndpointAddr, EndpointError, IrohConfig, RelayConfig, RelayUrl,
+};
 use p2panda_net::iroh_mdns::MdnsDiscoveryError;
 use p2panda_net::sync::LogSyncError;
 use p2panda_net::sync::authoriser::SyncBlockList;
@@ -54,8 +56,12 @@ impl Network {
             .signing_key(signing_key)
             .network_id(config.network_id);
 
-        for url in &config.relay_urls {
-            endpoint = endpoint.relay_url(url.clone());
+        for relay in config.relays {
+            endpoint = endpoint.relay(relay);
+        }
+
+        if let Some(ca_tls_config) = config.ca_tls_config {
+            endpoint = endpoint.ca_tls_config(ca_tls_config);
         }
 
         let endpoint = endpoint.spawn().await?;
@@ -153,7 +159,8 @@ impl From<MdnsDiscoveryMode> for p2panda_net::iroh_mdns::MdnsDiscoveryMode {
 #[derive(Clone, Debug)]
 pub(crate) struct NetworkConfig {
     pub network_id: NetworkId,
-    pub relay_urls: HashSet<RelayUrl>,
+    pub relays: Vec<RelayConfig>,
+    pub ca_tls_config: Option<CaTlsConfig>,
     pub bootstraps: HashSet<(NodeId, TrustedTransportInfo)>,
     pub mdns_mode: MdnsDiscoveryMode,
     pub discovery: DiscoveryConfig,
@@ -165,7 +172,8 @@ impl Default for NetworkConfig {
     fn default() -> Self {
         Self {
             network_id: DEFAULT_NETWORK_ID,
-            relay_urls: HashSet::new(),
+            relays: Vec::new(),
+            ca_tls_config: None,
             bootstraps: HashSet::new(),
             mdns_mode: MdnsDiscoveryMode::Active,
             discovery: DiscoveryConfig::default(),
