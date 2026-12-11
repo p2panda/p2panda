@@ -613,6 +613,17 @@ fn group_operations() {
         )
         .unwrap();
         test.assert_process_ack(&charlie_dcgka_3, &charlie_3, charlie, bob, seq);
+
+        // Bob acked the removal of Alice, so Charlie knows Bob doesn't consider Alice a member
+        // anymore.
+        assert_members_view(
+            &charlie_dcgka_3,
+            &[ExpectedMembers {
+                viewer: &[bob, charlie],
+                expected: &[bob, charlie],
+            }],
+        );
+
         (charlie_dcgka_3, charlie_3)
     };
 

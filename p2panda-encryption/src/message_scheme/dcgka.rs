@@ -356,7 +356,7 @@ where
         //
         // Acking the message will fail if it's an ack of the user's own removal. Thus we will
         // refuse to process messages from a user that depend on their own removal.
-        if DGM::is_add(&y.dgm, ack.1) && DGM::is_remove(&y.dgm, ack.1) && sender != y.my_id {
+        if (DGM::is_add(&y.dgm, ack.1) || DGM::is_remove(&y.dgm, ack.1)) && sender != y.my_id {
             // This condition will fail for acks of the creation and of updates.
             y.dgm = DGM::ack(y.dgm, sender, ack.1).map_err(|err| DcgkaError::DgmOperation(err))?;
         }

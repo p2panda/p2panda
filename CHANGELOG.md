@@ -9,6 +9,10 @@ Highlights are marked with a pancake 🥞
 
 ## Unreleased
 
+### Fixed
+
+- encryption: Fix ack condition in DCGKA [#1656](https://github.com/p2panda/p2panda/pull/1656)
+
 ## [0.8.3] - 8/12/2026
 
 ### Added
