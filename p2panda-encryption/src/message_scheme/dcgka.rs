@@ -103,6 +103,15 @@ use crate::two_party::{TwoParty, TwoPartyError, TwoPartyMessage, TwoPartyState};
 /// 256-bit secret "outer" chain- and update key.
 const RATCHET_KEY_SIZE: usize = 32;
 
+/// Domain-separation strings for deriving member-, update- and chain secrets.
+const KDF_SALT: &[u8] = b"p2panda-encryption/message-scheme/dcgka";
+const KDF_INFO_MEMBER_SECRET: &[u8] = b"p2panda-encryption/message-scheme/dcgka/member-secret";
+const KDF_INFO_UPDATE_SECRET: &[u8] = b"p2panda-encryption/message-scheme/dcgka/update-secret";
+const KDF_INFO_CHAIN: &[u8] = b"p2panda-encryption/message-scheme/dcgka/chain";
+
+/// Domain-separation string for 2SM (X3DH and HPKE) in the message encryption scheme.
+const TWO_PARTY_INFO: &[u8] = b"p2panda-encryption/message-scheme/2sm";
+
 /// A decentralized continuous group key agreement protocol (DCGKA) for p2panda's "message
 /// encryption" scheme with strong forward secrecy and post-compromise security.
 pub struct Dcgka<ID, OP, PKI, DGM, KMG> {
@@ -962,14 +971,14 @@ where
                 .map_err(|err| DcgkaError::IdentityRegistry(err))?
                 .ok_or(DcgkaError::MissingIdentityKey(*recipient))?;
             let recipient_member_secret: [u8; RATCHET_KEY_SIZE] = hkdf(
-                b"update",
+                KDF_SALT,
                 &{
                     let mut ikm = Vec::with_capacity(RATCHET_KEY_SIZE * 2);
                     ikm.extend_from_slice(next_seed.as_bytes());
                     ikm.extend_from_slice(recipient_identity_key.as_bytes());
                     ikm
                 },
-                None,
+                KDF_INFO_MEMBER_SECRET,
             )?;
             y_i.member_secrets.insert(
                 (*sender, seq, *recipient),
@@ -984,14 +993,14 @@ where
                 .map_err(|err| DcgkaError::IdentityRegistry(err))?
                 .ok_or(DcgkaError::MissingIdentityKey(*sender))?;
             let sender_member_secret: [u8; RATCHET_KEY_SIZE] = hkdf(
-                b"update",
+                KDF_SALT,
                 &{
                     let mut ikm = Vec::with_capacity(RATCHET_KEY_SIZE * 2);
                     ikm.extend_from_slice(next_seed.as_bytes());
                     ikm.extend_from_slice(sender_identity_key.as_bytes());
                     ikm
                 },
-                None,
+                KDF_INFO_MEMBER_SECRET,
             )?;
             Self::update_ratchet(y_i, sender, ChainSecret::from_bytes(sender_member_secret))?
         };
@@ -1121,8 +1130,13 @@ where
                 TwoParty::<KMG, OneTimeKeyBundle>::init_to_send(prekey_bundle)
             }
         };
-        let (y_2sm_i, ciphertext) =
-            TwoParty::<KMG, OneTimeKeyBundle>::send(y_2sm, &y.my_keys, plaintext, rng)?;
+        let (y_2sm_i, ciphertext) = TwoParty::<KMG, OneTimeKeyBundle>::send(
+            y_2sm,
+            &y.my_keys,
+            plaintext,
+            rng,
+            TWO_PARTY_INFO,
+        )?;
         y.two_party.insert(*recipient, y_2sm_i);
         Ok((y, ciphertext))
     }
@@ -1145,8 +1159,12 @@ where
                 TwoParty::<KMG, OneTimeKeyBundle>::init_to_send(prekey_bundle)
             }
         };
-        let (y_2sm_i, y_my_keys_i, plaintext) =
-            TwoParty::<KMG, OneTimeKeyBundle>::receive(y_2sm, y.my_keys, ciphertext)?;
+        let (y_2sm_i, y_my_keys_i, plaintext) = TwoParty::<KMG, OneTimeKeyBundle>::receive(
+            y_2sm,
+            y.my_keys,
+            ciphertext,
+            TWO_PARTY_INFO,
+        )?;
         y.my_keys = y_my_keys_i;
         y.two_party.insert(*sender, y_2sm_i);
         Ok((y, plaintext))
@@ -1167,7 +1185,7 @@ where
         // Mix in the previous "outer" ratchet chain secret if it exists.
         let previous_outer_ratchet_key = y.ratchet.get(member);
         let update_secret: [u8; RATCHET_KEY_SIZE] = hkdf(
-            b"update",
+            KDF_SALT,
             &{
                 let mut ikm = Vec::with_capacity(RATCHET_KEY_SIZE * 3);
                 if let Some(previous_outer_ratchet_key) = previous_outer_ratchet_key {
@@ -1177,10 +1195,10 @@ where
                 ikm.extend_from_slice(identity_key.as_bytes());
                 ikm
             },
-            None,
+            KDF_INFO_UPDATE_SECRET,
         )?;
         let next_outer_ratchet_key: [u8; RATCHET_KEY_SIZE] = hkdf(
-            b"chain",
+            KDF_SALT,
             &{
                 let mut ikm = Vec::with_capacity(RATCHET_KEY_SIZE * 3);
                 if let Some(previous_outer_ratchet_key) = previous_outer_ratchet_key {
@@ -1190,7 +1208,7 @@ where
                 ikm.extend_from_slice(identity_key.as_bytes());
                 ikm
             },
-            None,
+            KDF_INFO_CHAIN,
         )?;
         drop(member_secret); // FS for `member_secret`
         y.ratchet
