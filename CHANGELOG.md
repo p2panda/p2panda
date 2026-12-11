@@ -9,6 +9,10 @@ Highlights are marked with a pancake 🥞
 
 ## Unreleased
 
+### Fixed
+
+- encryption: Consistent XEdDSA verification, correctly check excessive signature bits [#1661](https://github.com/p2panda/p2panda/pull/1661)
+
 ## [0.8.3] - 8/12/2026
 
 ### Added

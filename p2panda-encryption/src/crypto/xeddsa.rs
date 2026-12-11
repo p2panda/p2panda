@@ -127,15 +127,16 @@ pub fn xeddsa_verify(
     cap_r.copy_from_slice(&signature.as_bytes()[..32]);
     let mut s = [0u8; 32];
     s.copy_from_slice(&signature.as_bytes()[32..]);
-    s[31] &= 0b0111_1111_u8;
 
     // Reject s if it has excess bits.
+    // if s >= 2^|q|:
+    //   return false
     if (s[31] & 0b1110_0000_u8) != 0 {
         return Err(XEdDSAError::InvalidArgument);
     }
 
     // convert_mont(u):
-    //   umasked = u (mod 2|p|)
+    //   umasked = u (mod 2^|p|)
     //   P.y = u_to_y(umasked)
     //   P.s = 0
     //   return P
@@ -190,7 +191,25 @@ mod tests {
     use crate::crypto::Rng;
     use crate::crypto::x25519::SecretKey;
 
-    use super::{XEdDSAError, xeddsa_sign, xeddsa_verify};
+    use super::{XEdDSAError, XSignature, xeddsa_sign, xeddsa_verify};
+
+    #[test]
+    fn reject_excess_signature_bits() {
+        let rng = Rng::from_seed([1; 32]);
+
+        let secret_key = SecretKey::from_bytes(rng.random_array().unwrap());
+        let verifying_key = secret_key.verifying_key().unwrap();
+        let signature = xeddsa_sign(b"Hello, Panda!", &secret_key, &rng).unwrap();
+
+        let mut bytes = signature.to_bytes();
+        bytes[63] |= 0b1000_0000; // Set a bit higher than the allowed 2^253 (|q|).
+        let signature = XSignature::from_bytes(bytes);
+
+        std::assert_matches!(
+            xeddsa_verify(b"Hello, Panda!", &verifying_key, &signature),
+            Err(XEdDSAError::InvalidArgument)
+        );
+    }
 
     #[test]
     fn xeddsa_signatures() {
