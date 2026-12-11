@@ -111,7 +111,7 @@ fuzz_target!(|args: ([u8; 32], &[u8])| {
                 alice_2sm = alice_2sm_i;
                 alice_manager = alice_manager_i;
 
-                assert_eq!(message.expected, received);
+                assert_eq!(message.expected, *received);
             }
             3 => {
                 // Bob reads one message in their inbox if there is anything.
@@ -125,7 +125,7 @@ fuzz_target!(|args: ([u8; 32], &[u8])| {
                 bob_2sm = bob_2sm_i;
                 bob_manager = bob_manager_i;
 
-                assert_eq!(message.expected, received);
+                assert_eq!(message.expected, *received);
             }
             _ => unreachable!(),
         }

@@ -53,13 +53,13 @@ impl RatchetSecret {
 
         // Derive key material from current secret.
         let nonce: AeadNonce = hkdf(b"nonce", y.secret.as_bytes(), None)?;
-        let key: [u8; MESSAGE_KEY_SIZE] = hkdf(b"key", y.secret.as_bytes(), None)?;
+        let key = Secret::from_bytes(hkdf(b"key", y.secret.as_bytes(), None)?);
 
         // Ratchet forward.
         y.generation += 1;
         y.secret = Secret::from_bytes(hkdf(b"chain", y.secret.as_bytes(), None)?);
 
-        Ok((y, generation, (Secret::from_bytes(key), nonce)))
+        Ok((y, generation, (key, nonce)))
     }
 }
 

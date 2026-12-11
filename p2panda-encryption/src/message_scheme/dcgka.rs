@@ -90,6 +90,7 @@ use std::marker::PhantomData;
 use p2panda_core::rng::Rng;
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
+use zeroize::Zeroizing;
 
 use crate::crypto::Secret;
 use crate::crypto::hkdf::{HkdfError, hkdf};
@@ -514,12 +515,13 @@ where
         // using 2SM, and the history of group membership operations to date (necessary so that the
         // new member can evaluate the DGM function).
         let (y_i, ciphertext) = {
-            let chain_secret_bytes = y
-                .ratchet
-                .get(&y.my_id)
-                .ok_or(DcgkaError::MissingRatchetSecret)?
-                .as_bytes()
-                .to_vec();
+            let chain_secret_bytes = Zeroizing::new(
+                y.ratchet
+                    .get(&y.my_id)
+                    .ok_or(DcgkaError::MissingRatchetSecret)?
+                    .as_bytes()
+                    .to_vec(),
+            );
             Self::encrypt_to(y, &added, &chain_secret_bytes, rng)?
         };
         let direct_message = DirectMessage {
@@ -660,12 +662,13 @@ where
         // We then use 2SM to encrypt our current ratchet state to send as a direct message to the
         // added user, so that they can decrypt subsequent messages we send.
         let (y_iii, ciphertext) = {
-            let chain_secret_bytes = y_ii
-                .ratchet
-                .get(&y_ii.my_id)
-                .ok_or(DcgkaError::MissingRatchetSecret)?
-                .as_bytes()
-                .to_vec();
+            let chain_secret_bytes = Zeroizing::new(
+                y_ii.ratchet
+                    .get(&y_ii.my_id)
+                    .ok_or(DcgkaError::MissingRatchetSecret)?
+                    .as_bytes()
+                    .to_vec(),
+            );
             Self::encrypt_to(y_ii, &added, &chain_secret_bytes, rng)?
         };
         let forward = DirectMessage {
@@ -855,8 +858,8 @@ where
             Vec::with_capacity(recipients.len());
 
         // Generate next seed.
-        let next_seed_bytes = rng.random_array();
-        y.next_seed = Some(NextSeed::from_bytes(next_seed_bytes));
+        let next_seed_bytes = Zeroizing::new(rng.random_array());
+        y.next_seed = Some(NextSeed::from_bytes(*next_seed_bytes));
 
         let y_i = {
             let mut y_loop = y;
@@ -868,7 +871,7 @@ where
 
                 // Encrypt to every recipient.
                 let (y_next, ciphertext) =
-                    Self::encrypt_to(y_loop, recipient, &next_seed_bytes, rng)?;
+                    Self::encrypt_to(y_loop, recipient, next_seed_bytes.as_slice(), rng)?;
                 y_loop = y_next;
 
                 direct_messages.push(DirectMessage {
@@ -961,20 +964,18 @@ where
             let recipient_identity_key = PKI::identity_key(&y_i.pki, recipient)
                 .map_err(|err| DcgkaError::IdentityRegistry(err))?
                 .ok_or(DcgkaError::MissingIdentityKey(*recipient))?;
-            let recipient_member_secret: [u8; RATCHET_KEY_SIZE] = hkdf(
+            let recipient_member_secret = ChainSecret::from_bytes(hkdf(
                 b"update",
                 &{
-                    let mut ikm = Vec::with_capacity(RATCHET_KEY_SIZE * 2);
+                    let mut ikm = Zeroizing::new(Vec::with_capacity(RATCHET_KEY_SIZE * 2));
                     ikm.extend_from_slice(next_seed.as_bytes());
                     ikm.extend_from_slice(recipient_identity_key.as_bytes());
                     ikm
                 },
                 None,
-            )?;
-            y_i.member_secrets.insert(
-                (*sender, seq, *recipient),
-                ChainSecret::from_bytes(recipient_member_secret),
-            );
+            )?);
+            y_i.member_secrets
+                .insert((*sender, seq, *recipient), recipient_member_secret);
         }
 
         // The sender's member secret is used immediately to update their KDF ratchet and compute
@@ -983,17 +984,17 @@ where
             let sender_identity_key = PKI::identity_key(&y_i.pki, sender)
                 .map_err(|err| DcgkaError::IdentityRegistry(err))?
                 .ok_or(DcgkaError::MissingIdentityKey(*sender))?;
-            let sender_member_secret: [u8; RATCHET_KEY_SIZE] = hkdf(
+            let sender_member_secret = ChainSecret::from_bytes(hkdf(
                 b"update",
                 &{
-                    let mut ikm = Vec::with_capacity(RATCHET_KEY_SIZE * 2);
+                    let mut ikm = Zeroizing::new(Vec::with_capacity(RATCHET_KEY_SIZE * 2));
                     ikm.extend_from_slice(next_seed.as_bytes());
                     ikm.extend_from_slice(sender_identity_key.as_bytes());
                     ikm
                 },
                 None,
-            )?;
-            Self::update_ratchet(y_i, sender, ChainSecret::from_bytes(sender_member_secret))?
+            )?);
+            Self::update_ratchet(y_i, sender, sender_member_secret)?
         };
 
         // We only store the member secrets, and not the seed secret, so that if the user's private
@@ -1065,12 +1066,14 @@ where
 
             let mut y_loop = y_ii;
             for member in members {
-                let member_secret_bytes = y_loop
-                    .member_secrets
-                    .get(&(*sender, seq, y_loop.my_id))
-                    .ok_or(DcgkaError::MissingMemberSecret(*sender, seq))?
-                    .as_bytes()
-                    .to_vec();
+                let member_secret_bytes = Zeroizing::new(
+                    y_loop
+                        .member_secrets
+                        .get(&(*sender, seq, y_loop.my_id))
+                        .ok_or(DcgkaError::MissingMemberSecret(*sender, seq))?
+                        .as_bytes()
+                        .to_vec(),
+                );
                 let (y_next, ciphertext) =
                     Self::encrypt_to(y_loop, &member, &member_secret_bytes, rng)?;
                 y_loop = y_next;
@@ -1134,7 +1137,7 @@ where
         mut y: DcgkaState<ID, OP, PKI, DGM, KMG>,
         sender: &ID,
         ciphertext: TwoPartyMessage,
-    ) -> DcgkaResult<ID, OP, PKI, DGM, KMG, Vec<u8>> {
+    ) -> DcgkaResult<ID, OP, PKI, DGM, KMG, Zeroizing<Vec<u8>>> {
         let y_2sm = match y.two_party.remove(sender) {
             Some(y_2sm) => y_2sm,
             None => {
@@ -1166,10 +1169,10 @@ where
             .ok_or(DcgkaError::MissingIdentityKey(*member))?;
         // Mix in the previous "outer" ratchet chain secret if it exists.
         let previous_outer_ratchet_key = y.ratchet.get(member);
-        let update_secret: [u8; RATCHET_KEY_SIZE] = hkdf(
+        let update_secret = UpdateSecret::from_bytes(hkdf(
             b"update",
             &{
-                let mut ikm = Vec::with_capacity(RATCHET_KEY_SIZE * 3);
+                let mut ikm = Zeroizing::new(Vec::with_capacity(RATCHET_KEY_SIZE * 3));
                 if let Some(previous_outer_ratchet_key) = previous_outer_ratchet_key {
                     ikm.extend_from_slice(previous_outer_ratchet_key.as_bytes());
                 }
@@ -1178,11 +1181,11 @@ where
                 ikm
             },
             None,
-        )?;
-        let next_outer_ratchet_key: [u8; RATCHET_KEY_SIZE] = hkdf(
+        )?);
+        let next_outer_ratchet_key = ChainSecret::from_bytes(hkdf(
             b"chain",
             &{
-                let mut ikm = Vec::with_capacity(RATCHET_KEY_SIZE * 3);
+                let mut ikm = Zeroizing::new(Vec::with_capacity(RATCHET_KEY_SIZE * 3));
                 if let Some(previous_outer_ratchet_key) = previous_outer_ratchet_key {
                     ikm.extend_from_slice(previous_outer_ratchet_key.as_bytes());
                 }
@@ -1191,11 +1194,10 @@ where
                 ikm
             },
             None,
-        )?;
+        )?);
         drop(member_secret); // FS for `member_secret`
-        y.ratchet
-            .insert(*member, ChainSecret::from_bytes(next_outer_ratchet_key));
-        Ok((y, UpdateSecret::from_bytes(update_secret)))
+        y.ratchet.insert(*member, next_outer_ratchet_key);
+        Ok((y, update_secret))
     }
 
     /// Computes the set of group members at the time of the most recent control message sent by
