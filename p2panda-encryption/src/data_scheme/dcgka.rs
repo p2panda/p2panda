@@ -176,10 +176,12 @@ where
     ) -> DcgkaOperationResult<ID, OP, PKI, DGM, KMG> {
         let control_message = ControlMessage::Update;
 
-        let recipient_ids: Vec<ID> = Self::members(&y)?
+        let mut recipient_ids: Vec<ID> = Self::members(&y)?
             .into_iter()
             .filter(|member| member != &y.my_id)
             .collect();
+        // Sort to consume randomness in a deterministic order.
+        recipient_ids.sort();
 
         let (y_i, direct_messages) = Self::send_group_secret(y, &recipient_ids, group_secret, rng)?;
 
@@ -212,10 +214,12 @@ where
     ) -> DcgkaOperationResult<ID, OP, PKI, DGM, KMG> {
         let control_message = ControlMessage::Remove { removed };
 
-        let recipient_ids: Vec<ID> = Self::members(&y)?
+        let mut recipient_ids: Vec<ID> = Self::members(&y)?
             .into_iter()
             .filter(|member| member != &y.my_id && member != &removed)
             .collect();
+        // Sort to consume randomness in a deterministic order.
+        recipient_ids.sort();
 
         let (y_i, direct_messages) = Self::send_group_secret(y, &recipient_ids, group_secret, rng)?;
 

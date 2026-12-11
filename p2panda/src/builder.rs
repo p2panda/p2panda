@@ -2,6 +2,7 @@
 
 use std::net::{Ipv4Addr, Ipv6Addr};
 
+use p2panda_core::rng::Rng;
 use p2panda_net::addrs::TrustedTransportInfo;
 use p2panda_net::discovery::DiscoveryConfig;
 use p2panda_net::gossip::GossipConfig;
@@ -21,6 +22,7 @@ use crate::{Credentials, Node};
 #[derive(Default)]
 pub struct NodeBuilder {
     credentials: Option<Credentials>,
+    rng: Option<Rng>,
     config: Config,
     store_options: StoreBuilderOptions,
 }
@@ -30,6 +32,7 @@ impl NodeBuilder {
     pub fn new() -> Self {
         NodeBuilder {
             credentials: None,
+            rng: None,
             config: Config::default(),
             store_options: StoreBuilderOptions::default(),
         }
@@ -48,6 +51,15 @@ impl NodeBuilder {
     /// If left unset, a new set of credentials will be randomly generated.
     pub fn credentials(mut self, credentials: Credentials) -> Self {
         self.credentials = Some(credentials);
+        self
+    }
+
+    /// Sets the random number generator used by the node.
+    ///
+    /// If left unset, a new random number generator will be seeded from the operating system.
+    #[cfg(any(test, feature = "test_utils"))]
+    pub fn rng<R: rand::CryptoRng + ?Sized>(mut self, csprng: &mut R) -> Self {
+        self.rng = Some(Rng::from_rng(csprng));
         self
     }
 
@@ -216,7 +228,10 @@ impl NodeBuilder {
 
     /// Spawns the `Node`.
     pub async fn spawn(self) -> Result<Node, SpawnError> {
-        let credentials = self.credentials.unwrap_or_default();
+        let mut rng = self.rng.unwrap_or_default();
+        let credentials = self
+            .credentials
+            .unwrap_or_else(|| Credentials::from_rng(&mut rng));
         let store = match self.store_options {
             StoreBuilderOptions::Memory => SqliteStoreBuilder::memory().build().await?,
             StoreBuilderOptions::Url(url) => {
@@ -225,7 +240,7 @@ impl NodeBuilder {
             StoreBuilderOptions::Pool(pool) => SqliteStore::from_pool(pool),
         };
 
-        Node::spawn_inner(self.config, store, credentials).await
+        Node::spawn_inner(self.config, store, credentials, rng).await
     }
 }
 

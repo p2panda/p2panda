@@ -3,6 +3,7 @@
 use std::collections::HashSet;
 use std::fmt::Debug;
 
+use p2panda_core::rng::Rng;
 use p2panda_core::{SigningKey, Topic};
 use p2panda_net::address_book::AddressBookError;
 use p2panda_net::addrs::{NodeInfo, TrustedTransportInfo};
@@ -37,6 +38,7 @@ impl Network {
     pub async fn spawn(
         config: NetworkConfig,
         signing_key: SigningKey,
+        mut rng: Rng,
         store: SqliteStore,
         sync_block_list: SyncBlockList,
     ) -> Result<Self, NetworkError> {
@@ -74,6 +76,7 @@ impl Network {
 
         let discovery = Discovery::builder(address_book.clone(), endpoint.clone())
             .config(config.discovery)
+            .rng(&mut rng)
             .spawn()
             .await?;
 

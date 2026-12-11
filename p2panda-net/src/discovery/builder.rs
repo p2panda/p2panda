@@ -2,6 +2,7 @@
 
 use p2panda_core::rng::Rng;
 use ractor::thread_local::{ThreadLocalActor, ThreadLocalActorSpawner};
+use rand::CryptoRng;
 
 use crate::address_book::AddressBook;
 use crate::discovery::actors::{DiscoveryManager, DiscoveryManagerArgs};
@@ -31,9 +32,9 @@ impl Builder {
         self
     }
 
-    #[cfg(test)]
-    pub fn rng(mut self, rng: Rng) -> Self {
-        self.rng = Some(rng);
+    /// Sets the random number generator, seeded from the OS by default.
+    pub fn rng<R: CryptoRng + ?Sized>(mut self, csprng: &mut R) -> Self {
+        self.rng = Some(Rng::from_rng(csprng));
         self
     }
 

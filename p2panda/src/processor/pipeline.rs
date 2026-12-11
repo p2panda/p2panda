@@ -496,6 +496,7 @@ mod tests {
     use std::sync::atomic::{AtomicBool, Ordering};
     use std::time::Duration;
 
+    use p2panda_core::rng::Rng;
     use p2panda_core::test_utils::{TestLog, setup_logging};
     use p2panda_core::traits::Digest;
     use p2panda_core::{Hash, PruneFlag, SigningKey, Topic};
@@ -523,8 +524,14 @@ mod tests {
         let credentials = Credentials::generate();
         let forge = OperationForge::new(credentials.clone(), store.clone());
         let egress = Egress::new();
-        let spaces_manager =
-            spaces_manager(forge, credentials, store.clone(), Config::default()).unwrap();
+        let spaces_manager = spaces_manager(
+            forge,
+            credentials,
+            store.clone(),
+            Config::default(),
+            Rng::default(),
+        )
+        .unwrap();
 
         let pipeline_id = Hash::from([0; 32]);
         let pipeline = Pipeline::<LogId, (), Topic>::new(
@@ -587,8 +594,14 @@ mod tests {
         let credentials = Credentials::generate();
         let forge = OperationForge::new(credentials.clone(), store.clone());
         let egress = Egress::new();
-        let spaces_manager =
-            spaces_manager(forge, credentials, store.clone(), Config::default()).unwrap();
+        let spaces_manager = spaces_manager(
+            forge,
+            credentials,
+            store.clone(),
+            Config::default(),
+            Rng::default(),
+        )
+        .unwrap();
 
         let pipeline_id = Topic::random();
         let pipeline = Pipeline::<LogId, (), Topic>::new(
@@ -649,8 +662,14 @@ mod tests {
         let credentials = Credentials::generate();
         let forge = OperationForge::new(credentials.clone(), store.clone());
         let egress = Egress::new();
-        let spaces_manager =
-            spaces_manager(forge, credentials, store.clone(), Config::default()).unwrap();
+        let spaces_manager = spaces_manager(
+            forge,
+            credentials,
+            store.clone(),
+            Config::default(),
+            Rng::default(),
+        )
+        .unwrap();
 
         let pipeline_id = Topic::random();
         let pipeline = Pipeline::<LogId, (), Topic>::new(
@@ -788,8 +807,14 @@ mod tests {
         let credentials = Credentials::generate();
         let forge = OperationForge::new(credentials.clone(), store.clone());
         let egress = Egress::new();
-        let spaces_manager =
-            spaces_manager(forge, credentials, store.clone(), Config::default()).unwrap();
+        let spaces_manager = spaces_manager(
+            forge,
+            credentials,
+            store.clone(),
+            Config::default(),
+            Rng::default(),
+        )
+        .unwrap();
 
         // We use the processor hooks to add a "probe" which checks if the whole pipeline got
         // dropped (by closing the thread).

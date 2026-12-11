@@ -5,6 +5,7 @@ use std::sync::Mutex;
 
 use futures_util::Stream;
 use p2panda_core::Topic;
+use p2panda_core::rng::Rng;
 use p2panda_net::iroh_endpoint::RelayUrl;
 use p2panda_net::sync::authoriser::SyncBlockList;
 use p2panda_net::{NetworkId, NodeId};
@@ -80,13 +81,14 @@ impl Node {
         // functionality of p2panda to only work on local-area networks.
         let config = Config::default();
 
-        Node::spawn_inner(config, store, credentials).await
+        Node::spawn_inner(config, store, credentials, Rng::default()).await
     }
 
     pub(crate) async fn spawn_inner(
         config: Config,
         store: SqliteStore,
         credentials: Credentials,
+        mut rng: Rng,
     ) -> Result<Self, SpawnError> {
         let forge = OperationForge::new(credentials.clone(), store.clone());
 
@@ -96,6 +98,7 @@ impl Node {
         let network = Network::spawn(
             config.network.clone(),
             credentials.node_signing_key(),
+            Rng::from_rng(&mut rng),
             store.clone(),
             sync_block_list.clone(),
         )
@@ -107,6 +110,7 @@ impl Node {
             store.clone(),
             // TODO: Expose -spaces configuration to public API.
             SpacesConfig::default(),
+            Rng::from_rng(&mut rng),
         )?;
 
         let egress = Egress::new();

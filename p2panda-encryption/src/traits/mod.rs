@@ -32,7 +32,7 @@ pub use ordering::Ordering;
 ///
 /// Note that this needs to be unique within a group, can be a username, number or preferably a
 /// long byte string.
-pub trait IdentityHandle: Copy + Debug + PartialEq + Eq + StdHash {}
+pub trait IdentityHandle: Copy + Debug + PartialEq + Eq + Ord + StdHash {}
 
 impl IdentityHandle for p2panda_core::VerifyingKey {}
 

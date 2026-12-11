@@ -9,9 +9,17 @@ Highlights are marked with a pancake 🥞
 
 ## Unreleased
 
+### Added
+
+- net, node: `test_utils` API in builders to set seeded RNG for deterministic testing [#1651](https://github.com/p2panda/p2panda/pull/1651)
+
 ### Changed
 
 - core: Move `Rng` to `p2panda-core` and make use of CSPRNG consistent across all crates [#1650](https://github.com/p2panda/p2panda/pull/1650)
+
+### Fixed
+
+- encryption, discovery: Avoid non-deterministic `HashSet` randomness for better testing with seeded RNGs [#1651](https://github.com/p2panda/p2panda/pull/1651)
 
 ## [0.8.3] - 8/12/2026
 

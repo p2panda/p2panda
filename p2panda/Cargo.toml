@@ -24,13 +24,13 @@ workspace = true
 [features]
 default = []
 test_utils = [
-  "dep:tracing-subscriber",
+  "p2panda-core/test_utils",
 ]
 
 [dependencies]
 futures-util = { workspace = true }
 p2panda-auth = { workspace = true, default-features = true }
-p2panda-core = { workspace = true, default-features = true }
+p2panda-core = { workspace = true, default-features = true, features = ["rng"] }
 p2panda-encryption = { workspace = true, default-features = true }
 p2panda-net = { workspace = true, default-features = true }
 p2panda-spaces = { workspace = true, default-features = true }
@@ -46,7 +46,6 @@ tokio = { workspace = true, default-features = true, features = ["sync"] }
 tokio-stream = { workspace = true, features = ["sync"] }
 tokio-util = { workspace = true }
 tracing = { workspace = true }
-tracing-subscriber = { workspace = true, features = ["env-filter", "fmt"], optional = true }
 
 [dev-dependencies]
 mock_instant = { workspace = true }
