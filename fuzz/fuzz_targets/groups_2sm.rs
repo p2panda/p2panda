@@ -5,7 +5,7 @@
 use std::collections::VecDeque;
 
 use libfuzzer_sys::fuzz_target;
-use p2panda_encryption::Rng;
+use p2panda_core::rng::Rng;
 use p2panda_encryption::key_bundle::Lifetime;
 use p2panda_encryption::key_manager::KeyManager;
 use p2panda_encryption::test_utils::crypto::SecretKey;
@@ -33,7 +33,7 @@ fuzz_target!(|args: ([u8; 32], &[u8])| {
 
     // Alice generates their long-term key material.
 
-    let alice_identity_secret = SecretKey::from_bytes(rng.random_array().unwrap());
+    let alice_identity_secret = SecretKey::from_bytes(rng.random_array());
     let alice_manager =
         KeyManager::init_and_generate_prekey(&alice_identity_secret, Lifetime::default(), &rng)
             .unwrap();
@@ -43,7 +43,7 @@ fuzz_target!(|args: ([u8; 32], &[u8])| {
 
     // Bob generates their long-term key material.
 
-    let bob_identity_secret = SecretKey::from_bytes(rng.random_array().unwrap());
+    let bob_identity_secret = SecretKey::from_bytes(rng.random_array());
     let bob_manager =
         KeyManager::init_and_generate_prekey(&bob_identity_secret, Lifetime::default(), &rng)
             .unwrap();
@@ -68,7 +68,7 @@ fuzz_target!(|args: ([u8; 32], &[u8])| {
                 }
 
                 // Alice sends a random message with 32 characters to Bob.
-                let expected: Vec<u8> = rng.random_vec(32).unwrap();
+                let expected: Vec<u8> = rng.random_vec(32);
 
                 let (alice_2sm_i, ciphertext) =
                     OneTimeTwoParty::send(alice_2sm, &alice_manager, &expected, &rng).unwrap();
@@ -87,7 +87,7 @@ fuzz_target!(|args: ([u8; 32], &[u8])| {
                 }
 
                 // Bob sends a random message with 32 characters to Alice.
-                let expected: Vec<u8> = rng.random_vec(32).unwrap();
+                let expected: Vec<u8> = rng.random_vec(32);
 
                 let (bob_2sm_i, ciphertext) =
                     OneTimeTwoParty::send(bob_2sm, &bob_manager, &expected, &rng).unwrap();

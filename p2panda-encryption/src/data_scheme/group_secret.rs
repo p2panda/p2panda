@@ -8,13 +8,14 @@ use std::hash::Hash as StdHash;
 use std::time::{SystemTime, SystemTimeError, UNIX_EPOCH};
 
 use p2panda_core::cbor::{DecodeError, EncodeError, decode_cbor, encode_cbor};
+use p2panda_core::rng::Rng;
 use serde::de::{SeqAccess, Visitor};
 use serde::ser::SerializeSeq;
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
+use crate::crypto::Secret;
 use crate::crypto::sha2::{SHA256_DIGEST_SIZE, sha2_256};
-use crate::crypto::{Rng, RngError, Secret};
 
 /// 256-bit secret group key.
 pub const GROUP_SECRET_SIZE: usize = 32;
@@ -47,7 +48,7 @@ impl GroupSecret {
 
     /// Create a new group secret with current timestamp from random-number generator.
     pub(crate) fn from_rng(rng: &Rng) -> Result<Self, GroupSecretError> {
-        let bytes: [u8; GROUP_SECRET_SIZE] = rng.random_array()?;
+        let bytes: [u8; GROUP_SECRET_SIZE] = rng.random_array();
         Self::from_bytes(bytes)
     }
 
@@ -305,9 +306,6 @@ pub enum GroupSecretError {
     InvalidKeySize,
 
     #[error(transparent)]
-    Rng(#[from] RngError),
-
-    #[error(transparent)]
     Encode(#[from] EncodeError),
 
     #[error(transparent)]
@@ -319,7 +317,7 @@ pub enum GroupSecretError {
 
 #[cfg(test)]
 mod tests {
-    use crate::Rng;
+    use p2panda_core::rng::Rng;
 
     use super::{GroupSecret, SecretBundle};
 

@@ -20,15 +20,14 @@ unused_async = "warn"
 needless_pass_by_ref_mut = "warn"
 
 [workspace.dependencies]
-blake3 = { version = "1.8.5" }
+blake3 = { version = "1.8.9" }
 futures-channel = { version = "0.3.32" }
 futures-test = { version = "0.3.32" }
 futures-util = { version = "0.3.32", default-features = false }
 hex = { version = "0.4.3" }
 mock_instant = { version = "0.6.1" }
 pin-project = { version = "1.1.13" }
-rand = { version = "0.10.1" }
-rand_chacha = { version = "0.10.0" }
+rand = { version = "0.10.5" }
 serde = { version = "1.0.228" }
 serde_bytes = { version = "0.11.19" }
 static_assertions = { version = "1.1.0" }

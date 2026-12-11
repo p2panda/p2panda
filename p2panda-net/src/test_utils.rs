@@ -3,15 +3,14 @@
 use std::collections::HashMap;
 use std::net::{Ipv4Addr, Ipv6Addr};
 
+use p2panda_core::rng::Rng;
 use p2panda_core::{Body, Hash, Header, Operation, SeqNum, SigningKey, Topic, VerifyingKey};
 use p2panda_store::logs::LogStore;
 use p2panda_store::operations::OperationStore;
 use p2panda_store::topics::TopicStore;
 use p2panda_store::{SqliteStore, Transaction, tx_unwrap};
 use ractor::thread_local::ThreadLocalActorSpawner;
-use rand::rngs::SysRng;
-use rand::{RngExt, SeedableRng};
-use rand_chacha::ChaCha20Rng;
+use rand::RngExt;
 
 use crate::addrs::{NodeInfo, NodeMetrics, TransportAddress, TrustedTransportInfo};
 use crate::discovery::DiscoveryConfig;
@@ -24,7 +23,7 @@ pub const TEST_NETWORK_ID: NetworkId = [1; 32];
 #[derive(Clone, Debug)]
 pub struct ApplicationArguments {
     pub network_id: NetworkId,
-    pub rng: ChaCha20Rng,
+    pub rng: Rng,
     pub signing_key: SigningKey,
     pub verifying_key: VerifyingKey,
     pub iroh_config: IrohConfig,
@@ -52,7 +51,7 @@ impl ApplicationArguments {
 
 pub struct ArgsBuilder {
     network_id: NetworkId,
-    rng: Option<ChaCha20Rng>,
+    rng: Option<Rng>,
     signing_key: Option<SigningKey>,
     iroh_config: Option<IrohConfig>,
     discovery_config: Option<DiscoveryConfig>,
@@ -76,7 +75,7 @@ impl ArgsBuilder {
         self
     }
 
-    pub fn with_rng(mut self, rng: ChaCha20Rng) -> Self {
+    pub fn with_rng(mut self, rng: Rng) -> Self {
         self.rng = Some(rng);
         self
     }
@@ -105,9 +104,7 @@ impl ArgsBuilder {
         let signing_key = self.signing_key.unwrap_or_default();
         ApplicationArguments {
             network_id: self.network_id,
-            rng: self
-                .rng
-                .unwrap_or(ChaCha20Rng::try_from_rng(&mut SysRng).unwrap()),
+            rng: self.rng.unwrap_or_default(),
             verifying_key: signing_key.verifying_key(),
             signing_key,
             iroh_config: self.iroh_config.unwrap_or_default(),
@@ -123,10 +120,9 @@ pub fn test_args() -> ApplicationArguments {
 }
 
 pub fn test_args_from_seed(seed: [u8; 32]) -> ApplicationArguments {
-    let mut rng = ChaCha20Rng::from_seed(seed);
-    let signing_key_bytes: [u8; 32] = rng.random();
+    let mut rng = Rng::from_seed(seed);
     ArgsBuilder::new(TEST_NETWORK_ID)
-        .with_signing_key(SigningKey::from_bytes(&signing_key_bytes))
+        .with_signing_key(SigningKey::from_rng(&mut rng))
         .with_iroh_config(IrohConfig {
             bind_ip_v4: Ipv4Addr::LOCALHOST,
             bind_port_v4: rng.random_range(49152..65535),

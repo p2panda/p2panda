@@ -3,9 +3,9 @@
 use std::error::Error;
 use std::fmt::Debug;
 
+use p2panda_core::rng::Rng;
 use serde::{Deserialize, Serialize};
 
-use crate::crypto::Rng;
 use crate::crypto::x25519::SecretKey;
 use crate::key_bundle::{Lifetime, LongTermKeyBundle, OneTimeKeyBundle, OneTimePreKeyId, PreKeyId};
 

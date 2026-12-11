@@ -206,7 +206,8 @@ pub enum KeyRegistryError {
 mod tests {
     use std::time::{SystemTime, UNIX_EPOCH};
 
-    use crate::Rng;
+    use p2panda_core::rng::Rng;
+
     use crate::crypto::x25519::SecretKey;
     use crate::key_bundle::{Lifetime, LongTermKeyBundle, PreKey};
     use crate::traits::PreKeyRegistry;
@@ -223,11 +224,11 @@ mod tests {
             .as_secs();
 
         let member_id = 0;
-        let identity_secret = SecretKey::from_bytes(rng.random_array().unwrap());
+        let identity_secret = SecretKey::from_bytes(rng.random_array());
 
         // Generate first bundle.
         let bundle_1 = {
-            let prekey_secret = SecretKey::from_bytes(rng.random_array().unwrap());
+            let prekey_secret = SecretKey::from_bytes(rng.random_array());
             let prekey = PreKey::new(
                 prekey_secret.verifying_key().unwrap(),
                 Lifetime::from_range(now - 60, now + 60),
@@ -243,7 +244,7 @@ mod tests {
 
         // Generate second bundle (which expires earlier).
         let bundle_2 = {
-            let prekey_secret = SecretKey::from_bytes(rng.random_array().unwrap());
+            let prekey_secret = SecretKey::from_bytes(rng.random_array());
             let prekey = PreKey::new(
                 prekey_secret.verifying_key().unwrap(),
                 Lifetime::from_range(now - 60, now + 30),
@@ -282,10 +283,10 @@ mod tests {
             .as_secs();
 
         let member_id = 0;
-        let identity_secret = SecretKey::from_bytes(rng.random_array().unwrap());
+        let identity_secret = SecretKey::from_bytes(rng.random_array());
 
         let invalid_bundle = {
-            let prekey_secret = SecretKey::from_bytes(rng.random_array().unwrap());
+            let prekey_secret = SecretKey::from_bytes(rng.random_array());
             let prekey = PreKey::new(
                 prekey_secret.verifying_key().unwrap(),
                 Lifetime::from_range(now - 60, now - 30),
@@ -331,10 +332,10 @@ mod tests {
             .as_secs();
 
         let member_id = 0;
-        let identity_secret = SecretKey::from_bytes(rng.random_array().unwrap());
+        let identity_secret = SecretKey::from_bytes(rng.random_array());
 
         let invalid_bundle = {
-            let prekey_secret = SecretKey::from_bytes(rng.random_array().unwrap());
+            let prekey_secret = SecretKey::from_bytes(rng.random_array());
             let prekey = PreKey::new(
                 prekey_secret.verifying_key().unwrap(),
                 Lifetime::from_range(now - 60, now - 30),
@@ -349,7 +350,7 @@ mod tests {
         };
 
         let valid_bundle = {
-            let prekey_secret = SecretKey::from_bytes(rng.random_array().unwrap());
+            let prekey_secret = SecretKey::from_bytes(rng.random_array());
             let prekey = PreKey::new(
                 prekey_secret.verifying_key().unwrap(),
                 Lifetime::from_range(now - 60, now + 60),

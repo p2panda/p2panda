@@ -8,13 +8,13 @@ use std::fmt;
 
 use curve25519_dalek::constants::ED25519_BASEPOINT_TABLE;
 use curve25519_dalek::{EdwardsPoint, MontgomeryPoint, Scalar};
+use p2panda_core::rng::Rng;
 use serde::{Deserialize, Serialize};
 use subtle::ConstantTimeEq;
 use thiserror::Error;
 
 use crate::crypto::sha2::sha2_512;
 use crate::crypto::x25519::{PublicKey, SecretKey};
-use crate::crypto::{Rng, RngError};
 
 /// 512-bit signature.
 pub const SIGNATURE_SIZE: usize = 64;
@@ -64,7 +64,7 @@ pub fn xeddsa_sign(
     let cap_m = bytes;
 
     // Z = 64 bytes secure random data (byte sequence)
-    let cap_z: [u8; SIGNATURE_SIZE] = rng.random_array()?;
+    let cap_z: [u8; SIGNATURE_SIZE] = rng.random_array();
 
     // A, a = calculate_key_pair(k)
     let (cap_a, a) = {
@@ -175,9 +175,6 @@ pub fn xeddsa_verify(
 
 #[derive(Debug, Error)]
 pub enum XEdDSAError {
-    #[error(transparent)]
-    Rng(#[from] RngError),
-
     #[error("invalid xeddsa public key or signature")]
     InvalidArgument,
 
@@ -187,7 +184,8 @@ pub enum XEdDSAError {
 
 #[cfg(test)]
 mod tests {
-    use crate::crypto::Rng;
+    use p2panda_core::rng::Rng;
+
     use crate::crypto::x25519::SecretKey;
 
     use super::{XEdDSAError, xeddsa_sign, xeddsa_verify};
@@ -196,7 +194,7 @@ mod tests {
     fn xeddsa_signatures() {
         let rng = Rng::from_seed([1; 32]);
 
-        let secret_key = SecretKey::from_bytes(rng.random_array().unwrap());
+        let secret_key = SecretKey::from_bytes(rng.random_array());
         let verifying_key = secret_key.verifying_key().unwrap();
 
         let signature = xeddsa_sign(b"Hello, Panda!", &secret_key, &rng).unwrap();
@@ -207,11 +205,11 @@ mod tests {
     fn failed_verify() {
         let rng = Rng::from_seed([1; 32]);
 
-        let secret_key = SecretKey::from_bytes(rng.random_array().unwrap());
+        let secret_key = SecretKey::from_bytes(rng.random_array());
         let verifying_key = secret_key.verifying_key().unwrap();
         let signature = xeddsa_sign(b"Hello, Panda!", &secret_key, &rng).unwrap();
 
-        let invalid_secret_key = SecretKey::from_bytes(rng.random_array().unwrap());
+        let invalid_secret_key = SecretKey::from_bytes(rng.random_array());
         let invalid_verifying_key = invalid_secret_key.verifying_key().unwrap();
         let invalid_signature = xeddsa_sign(b"Hello, Panda!", &invalid_secret_key, &rng).unwrap();
 

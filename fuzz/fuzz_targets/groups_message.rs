@@ -6,6 +6,8 @@ use std::collections::{HashMap, HashSet, VecDeque};
 use std::fmt::Display;
 
 use libfuzzer_sys::fuzz_target;
+use p2panda_core::rng::Rng;
+use p2panda_encryption::message_scheme;
 use p2panda_encryption::message_scheme::{GroupEvent, MessageGroup};
 use p2panda_encryption::test_utils::message_scheme::dgm::AckedTestDgm;
 use p2panda_encryption::test_utils::message_scheme::network::{
@@ -14,7 +16,6 @@ use p2panda_encryption::test_utils::message_scheme::network::{
 use p2panda_encryption::test_utils::message_scheme::ordering::{ForwardSecureOrderer, TestMessage};
 use p2panda_encryption::test_utils::{MemberId, MessageId};
 use p2panda_encryption::traits::ForwardSecureGroupMessage;
-use p2panda_encryption::{Rng, message_scheme};
 
 /// Number of max. group epochs per fuzzing round. Members can create one group operation each per
 /// epoch.
@@ -24,13 +25,13 @@ const MAX_GROUP_EPOCHS: usize = 128;
 const MAX_GROUP_SIZE: usize = 32;
 
 fn random_u8(rng: &Rng) -> u8 {
-    let value: [u8; 1] = rng.random_array().unwrap();
+    let value: [u8; 1] = rng.random_array();
     value[0]
 }
 
 fn random_message(rng: &Rng) -> Vec<u8> {
     let length = random_range(3, 32, rng);
-    rng.random_vec(length as usize).unwrap()
+    rng.random_vec(length as usize)
 }
 
 fn random_range(min: u8, max: u8, rng: &Rng) -> u8 {

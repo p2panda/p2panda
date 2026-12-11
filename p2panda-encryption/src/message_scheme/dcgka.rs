@@ -87,11 +87,12 @@ use std::collections::{HashMap, HashSet};
 use std::fmt::Display;
 use std::marker::PhantomData;
 
+use p2panda_core::rng::Rng;
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
+use crate::crypto::Secret;
 use crate::crypto::hkdf::{HkdfError, hkdf};
-use crate::crypto::{Rng, RngError, Secret};
 use crate::key_bundle::OneTimeKeyBundle;
 use crate::traits::{
     AckedGroupMembership, IdentityHandle, IdentityManager, IdentityRegistry, OperationId,
@@ -850,7 +851,7 @@ where
             Vec::with_capacity(recipients.len());
 
         // Generate next seed.
-        let next_seed_bytes = rng.random_array()?;
+        let next_seed_bytes = rng.random_array();
         y.next_seed = Some(NextSeed::from_bytes(next_seed_bytes));
 
         let y_i = {
@@ -1554,9 +1555,6 @@ where
 
     #[error("missing identity key for member {0}")]
     MissingIdentityKey(ID),
-
-    #[error(transparent)]
-    Rng(#[from] RngError),
 
     #[error(transparent)]
     KeyManager(KMG::Error),

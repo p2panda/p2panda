@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
 //! XChaCha20Poly1305 is a ChaCha20 AEAD variant with an extended 192-bit (24-byte) nonce.
-use chacha20poly1305::{AeadInPlace, Key, KeyInit, XChaCha20Poly1305, XNonce};
+use chacha20poly1305::{AeadInOut, Key, KeyInit, XChaCha20Poly1305, XNonce};
 use thiserror::Error;
 
 /// "Extended" 192-bit nonce.
@@ -61,7 +61,7 @@ pub enum XAeadError {
 
 #[cfg(test)]
 mod tests {
-    use crate::crypto::Rng;
+    use p2panda_core::rng::Rng;
 
     use super::{XAeadError, XAeadKey, XAeadNonce, x_aead_decrypt, x_aead_encrypt};
 
@@ -69,8 +69,8 @@ mod tests {
     fn encrypt_decrypt() {
         let rng = Rng::from_seed([1; 32]);
 
-        let key: XAeadKey = rng.random_array().unwrap();
-        let nonce: XAeadNonce = rng.random_array().unwrap();
+        let key: XAeadKey = rng.random_array();
+        let nonce: XAeadNonce = rng.random_array();
 
         let ciphertext = x_aead_encrypt(&key, b"Hello, Panda!", nonce, None).unwrap();
         let plaintext = x_aead_decrypt(&key, &ciphertext, nonce, None).unwrap();
@@ -82,13 +82,13 @@ mod tests {
     fn decryption_failed() {
         let rng = Rng::from_seed([1; 32]);
 
-        let key: XAeadKey = rng.random_array().unwrap();
-        let nonce: XAeadNonce = rng.random_array().unwrap();
+        let key: XAeadKey = rng.random_array();
+        let nonce: XAeadNonce = rng.random_array();
 
         let ciphertext = x_aead_encrypt(&key, b"Hello, Panda!", nonce, None).unwrap();
 
-        let invalid_key: XAeadKey = rng.random_array().unwrap();
-        let invalid_nonce: XAeadNonce = rng.random_array().unwrap();
+        let invalid_key: XAeadKey = rng.random_array();
+        let invalid_nonce: XAeadNonce = rng.random_array();
 
         // Invalid key.
         std::assert_matches!(

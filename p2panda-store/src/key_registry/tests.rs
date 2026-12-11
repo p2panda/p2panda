@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
 use p2panda_core::SigningKey;
-use p2panda_encryption::Rng;
+use p2panda_core::rng::Rng;
 use p2panda_encryption::crypto::x25519::SecretKey;
 use p2panda_encryption::key_bundle::{Lifetime, LongTermKeyBundle, PreKey};
 use p2panda_encryption::key_registry::KeyRegistry;
@@ -18,11 +18,11 @@ async fn set_get_key_registry() {
     let signing_key = SigningKey::generate();
     let verifying_key = signing_key.verifying_key();
 
-    let identity_secret = SecretKey::from_bytes(rng.random_array().unwrap());
+    let identity_secret = SecretKey::from_bytes(rng.random_array());
 
     // Generate the first prekey bundle.
     let bundle_1 = {
-        let prekey_secret = SecretKey::from_bytes(rng.random_array().unwrap());
+        let prekey_secret = SecretKey::from_bytes(rng.random_array());
         let prekey = PreKey::new(prekey_secret.verifying_key().unwrap(), Lifetime::new(120));
         let prekey_signature = prekey.sign(&identity_secret, &rng).unwrap();
 
@@ -56,7 +56,7 @@ async fn set_get_key_registry() {
 
     // Generate the second prekey bundle.
     let bundle_2 = {
-        let prekey_secret = SecretKey::from_bytes(rng.random_array().unwrap());
+        let prekey_secret = SecretKey::from_bytes(rng.random_array());
         let prekey = PreKey::new(prekey_secret.verifying_key().unwrap(), Lifetime::new(60));
         let prekey_signature = prekey.sign(&identity_secret, &rng).unwrap();
 

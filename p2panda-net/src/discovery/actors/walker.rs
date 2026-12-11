@@ -3,12 +3,12 @@
 use std::sync::Arc;
 use std::time::Duration;
 
+use p2panda_core::rng::Rng;
 use p2panda_discovery::random_walk::{RandomWalker, RandomWalkerConfig};
 use p2panda_discovery::{DiscoveryResult, DiscoveryStrategy};
 use p2panda_store::SqliteStore;
 use ractor::thread_local::ThreadLocalActor;
 use ractor::{ActorProcessingErr, ActorRef, cast};
-use rand_chacha::ChaCha20Rng;
 use tokio::sync::Notify;
 use tokio::time;
 use tracing::trace;
@@ -87,7 +87,7 @@ pub enum ToDiscoveryWalker {
 
 pub struct DiscoveryWalkerState {
     manager_ref: ActorRef<ToDiscoveryManager>,
-    walker: RandomWalker<ChaCha20Rng, SqliteStore, NodeId, NodeInfo>,
+    walker: RandomWalker<Rng, SqliteStore, NodeId, NodeInfo>,
     backoff: Backoff,
     walker_reset: Arc<Notify>,
 }
@@ -104,7 +104,7 @@ impl ThreadLocalActor for DiscoveryWalker {
         NodeId,
         DiscoveryConfig,
         SqliteStore,
-        ChaCha20Rng,
+        Rng,
         Arc<Notify>,
         ActorRef<ToDiscoveryManager>,
     );

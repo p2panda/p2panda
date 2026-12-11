@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
+use p2panda_core::rng::Rng;
 use serde::{Deserialize, Serialize};
 
-use crate::crypto::Rng;
 use crate::crypto::x25519::{PUBLIC_KEY_SIZE, PublicKey, SecretKey};
 use crate::crypto::xeddsa::{XEdDSAError, XSignature, xeddsa_sign};
 use crate::key_bundle::{Lifetime, LifetimeError};
@@ -124,7 +124,8 @@ pub fn latest_prekey<'a>(prekeys: Vec<&'a PreKey>) -> Option<&'a PreKey> {
 mod tests {
     use std::time::{SystemTime, UNIX_EPOCH};
 
-    use crate::Rng;
+    use p2panda_core::rng::Rng;
+
     use crate::crypto::x25519::SecretKey;
     use crate::key_bundle::Lifetime;
 
@@ -132,8 +133,8 @@ mod tests {
 
     #[test]
     fn latest_prekey() {
-        let rng = Rng::from_seed([1; 32]);
-        let public_key = SecretKey::from_rng(&rng).unwrap().verifying_key().unwrap();
+        let mut rng = Rng::from_seed([1; 32]);
+        let public_key = SecretKey::from_rng(&mut rng).verifying_key().unwrap();
 
         let now = SystemTime::now()
             .duration_since(UNIX_EPOCH)
