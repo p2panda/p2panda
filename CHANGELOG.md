@@ -9,6 +9,10 @@ Highlights are marked with a pancake 🥞
 
 ## Unreleased
 
+### Fixed
+
+- store: Keep in-memory database alive to prevent "no such table" failures [#1655](https://github.com/p2panda/p2panda/pull/1655).
+
 ## [0.8.3] - 8/12/2026
 
 ### Added

@@ -7,8 +7,8 @@ use std::time::Duration;
 
 use p2panda_core::cbor::EncodeError;
 use sqlx::migrate::{MigrateDatabase, Migrator};
-use sqlx::sqlite::{SqliteConnectOptions, SqlitePoolOptions};
-use sqlx::{Sqlite, migrate};
+use sqlx::sqlite::{SqliteConnectOptions, SqliteConnection, SqlitePoolOptions};
+use sqlx::{ConnectOptions, Sqlite, migrate};
 use thiserror::Error;
 use tokio::sync::{Mutex, OwnedSemaphorePermit, Semaphore};
 
@@ -91,14 +91,8 @@ impl SqliteStoreBuilder {
     }
 
     /// Creates a new in-memory `SqliteStoreBuilder` using recommended configuration values.
-    ///
-    /// The configuration values have been chosen to prevent the in-memory database being dropped
-    /// when there are no active connections and the idle timeout or max lifetime limit is reached.
     pub fn memory() -> Self {
-        Self::default()
-            .database_url(":memory:")
-            .idle_timeout(None)
-            .max_lifetime(None)
+        Self::default().database_url(":memory:")
     }
 
     /// Sets the database URL.
@@ -183,6 +177,16 @@ impl SqliteStoreBuilder {
         let connection_opts =
             SqliteConnectOptions::from_str(&self.url)?.busy_timeout(self.busy_timeout);
 
+        // SQLite drops an in-memory database as soon as its last connection closes, so we hold on
+        // to one dedicated connection for as long as the store exists.
+        //
+        // See related issue: <https://github.com/transact-rs/sqlx/issues/2510>.
+        let keep_alive = if self.url.contains(":memory:") || self.url.contains("mode=memory") {
+            Some(connection_opts.connect().await?)
+        } else {
+            None
+        };
+
         let pool: sqlx::SqlitePool = SqlitePoolOptions::new()
             .min_connections(self.min_connections)
             .max_connections(self.max_connections)
@@ -195,7 +199,9 @@ impl SqliteStoreBuilder {
             run_pending_migrations(&pool).await?;
         }
 
-        Ok(SqliteStore::new(pool))
+        let mut store = SqliteStore::new(pool);
+        store.keep_alive = keep_alive.map(|conn| Arc::new(Mutex::new(conn)));
+        Ok(store)
     }
 }
 
@@ -259,6 +265,7 @@ pub struct SqliteStore {
     tx: Arc<Mutex<Option<Transaction<'static>>>>,
     pub(crate) pool: sqlx::SqlitePool,
     semaphore: Arc<Semaphore>,
+    keep_alive: Option<Arc<Mutex<SqliteConnection>>>,
 }
 
 impl SqliteStore {
@@ -271,6 +278,7 @@ impl SqliteStore {
             // what sqlx and SQLite do under the hood, but we want to make this behaviour explicit
             // right from the beginning with this semaphore.
             semaphore: Arc::new(Semaphore::new(1)),
+            keep_alive: None,
         }
     }
 
