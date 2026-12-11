@@ -20,6 +20,7 @@ Highlights are marked with a pancake 🥞
 ### Fixed
 
 - encryption, discovery: Avoid non-deterministic `HashSet` randomness for better testing with seeded RNGs [#1651](https://github.com/p2panda/p2panda/pull/1651)
+- encryption: Check `sign_bit` in XEdDSA in constant time [#1662](https://github.com/p2panda/p2panda/pull/1662)
 
 ## [0.8.3] - 8/12/2026
 
