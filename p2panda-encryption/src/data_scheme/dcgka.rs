@@ -21,6 +21,9 @@ use crate::traits::{
 };
 use crate::two_party::{TwoParty, TwoPartyError, TwoPartyMessage, TwoPartyState};
 
+/// Domain-separation string for 2SM (X3DH and HPKE) in the data encryption scheme.
+const TWO_PARTY_INFO: &[u8] = b"p2panda-encryption/data-scheme/2sm";
+
 /// A decentralized continuous group key agreement protocol (DCGKA) for p2panda's "data encryption"
 /// scheme with forward secrecy and post-compromise security.
 pub struct Dcgka<ID, OP, PKI, DGM, KMG> {
@@ -426,8 +429,13 @@ where
                 TwoParty::<KMG, LongTermKeyBundle>::init_to_send(prekey_bundle)
             }
         };
-        let (y_2sm_i, ciphertext) =
-            TwoParty::<KMG, LongTermKeyBundle>::send(y_2sm, &y.my_keys, plaintext, rng)?;
+        let (y_2sm_i, ciphertext) = TwoParty::<KMG, LongTermKeyBundle>::send(
+            y_2sm,
+            &y.my_keys,
+            plaintext,
+            rng,
+            TWO_PARTY_INFO,
+        )?;
         y.two_party.insert(*recipient, y_2sm_i);
         Ok((y, ciphertext))
     }
@@ -444,8 +452,12 @@ where
             Some(y_2sm) => y_2sm,
             None => TwoParty::<KMG, LongTermKeyBundle>::init_to_receive(),
         };
-        let (y_2sm_i, y_my_keys_i, plaintext) =
-            TwoParty::<KMG, LongTermKeyBundle>::receive(y_2sm, y.my_keys, ciphertext)?;
+        let (y_2sm_i, y_my_keys_i, plaintext) = TwoParty::<KMG, LongTermKeyBundle>::receive(
+            y_2sm,
+            y.my_keys,
+            ciphertext,
+            TWO_PARTY_INFO,
+        )?;
         y.my_keys = y_my_keys_i;
         y.two_party.insert(*sender, y_2sm_i);
         Ok((y, plaintext))

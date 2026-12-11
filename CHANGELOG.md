@@ -9,6 +9,10 @@ Highlights are marked with a pancake 🥞
 
 ## Unreleased
 
+### Fixed
+
+- encryption: Stronger domain separation in HKDF and HPKE [#1657](https://github.com/p2panda/p2panda/pull/1657)
+
 ## [0.8.3] - 8/12/2026
 
 ### Added

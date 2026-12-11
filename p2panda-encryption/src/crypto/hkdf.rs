@@ -8,15 +8,11 @@ use hkdf::Hkdf;
 use sha2::Sha256;
 use thiserror::Error;
 
-pub fn hkdf<const N: usize>(
-    salt: &[u8],
-    ikm: &[u8],
-    info: Option<&[u8]>,
-) -> Result<[u8; N], HkdfError> {
+pub fn hkdf<const N: usize>(salt: &[u8], ikm: &[u8], info: &[u8]) -> Result<[u8; N], HkdfError> {
     let salt = if salt.is_empty() { None } else { Some(salt) };
     let hk = Hkdf::<Sha256>::new(salt, ikm);
     let mut okm = [0u8; N];
-    hk.expand(info.unwrap_or_default(), &mut okm)
+    hk.expand(info, &mut okm)
         .map_err(|_| HkdfError::InvalidArguments)?;
     Ok(okm)
 }
@@ -33,15 +29,15 @@ mod tests {
 
     #[test]
     fn key_material_len() {
-        let result_1: [u8; 18] = hkdf(b"salt", b"ikm", None).unwrap();
+        let result_1: [u8; 18] = hkdf(b"salt", b"ikm", b"info").unwrap();
         assert_eq!(result_1.len(), 18);
     }
 
     #[test]
     fn info_needs_to_match() {
-        let result_1: [u8; 18] = hkdf(b"salt", b"ikm", Some(b"info")).unwrap();
-        let result_2: [u8; 18] = hkdf(b"salt", b"ikm", Some(b"info")).unwrap();
-        let result_3: [u8; 18] = hkdf(b"salt", b"ikm", Some(b"different info")).unwrap();
+        let result_1: [u8; 18] = hkdf(b"salt", b"ikm", b"info").unwrap();
+        let result_2: [u8; 18] = hkdf(b"salt", b"ikm", b"info").unwrap();
+        let result_3: [u8; 18] = hkdf(b"salt", b"ikm", b"different info").unwrap();
         assert_eq!(result_1, result_2);
         assert_ne!(result_2, result_3);
     }
