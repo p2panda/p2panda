@@ -9,6 +9,10 @@ Highlights are marked with a pancake 🥞
 
 ## Unreleased
 
+### Fixed
+
+- encryption: Do not require any key bundles when receiving X3DH handshake in message encryption scheme [#1658](https://github.com/p2panda/p2panda/pull/1658)
+
 ## [0.8.3] - 8/12/2026
 
 ### Added
