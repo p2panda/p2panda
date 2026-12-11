@@ -13,6 +13,12 @@ use crate::crypto::hkdf::{HkdfError, hkdf};
 /// 256-bit secret message key.
 pub const MESSAGE_KEY_SIZE: usize = 32;
 
+/// Domain-separation strings for deriving key material from the ratchet secret.
+const KDF_SALT: &[u8] = b"p2panda-encryption/message-scheme/ratchet";
+const KDF_INFO_NONCE: &[u8] = b"p2panda-encryption/message-scheme/ratchet/nonce";
+const KDF_INFO_KEY: &[u8] = b"p2panda-encryption/message-scheme/ratchet/key";
+const KDF_INFO_CHAIN: &[u8] = b"p2panda-encryption/message-scheme/ratchet/chain";
+
 /// Secret message key.
 pub type RatchetKey = Secret<MESSAGE_KEY_SIZE>;
 
@@ -52,12 +58,12 @@ impl RatchetSecret {
         let generation = y.generation;
 
         // Derive key material from current secret.
-        let nonce: AeadNonce = hkdf(b"nonce", y.secret.as_bytes(), None)?;
-        let key: [u8; MESSAGE_KEY_SIZE] = hkdf(b"key", y.secret.as_bytes(), None)?;
+        let nonce: AeadNonce = hkdf(KDF_SALT, y.secret.as_bytes(), KDF_INFO_NONCE)?;
+        let key: [u8; MESSAGE_KEY_SIZE] = hkdf(KDF_SALT, y.secret.as_bytes(), KDF_INFO_KEY)?;
 
         // Ratchet forward.
         y.generation += 1;
-        y.secret = Secret::from_bytes(hkdf(b"chain", y.secret.as_bytes(), None)?);
+        y.secret = Secret::from_bytes(hkdf(KDF_SALT, y.secret.as_bytes(), KDF_INFO_CHAIN)?);
 
         Ok((y, generation, (Secret::from_bytes(key), nonce)))
     }

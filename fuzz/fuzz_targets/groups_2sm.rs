@@ -71,7 +71,8 @@ fuzz_target!(|args: ([u8; 32], &[u8])| {
                 let expected: Vec<u8> = rng.random_vec(32).unwrap();
 
                 let (alice_2sm_i, ciphertext) =
-                    OneTimeTwoParty::send(alice_2sm, &alice_manager, &expected, &rng).unwrap();
+                    OneTimeTwoParty::send(alice_2sm, &alice_manager, &expected, &rng, b"fuzz")
+                        .unwrap();
 
                 alice_2sm = alice_2sm_i;
 
@@ -90,7 +91,7 @@ fuzz_target!(|args: ([u8; 32], &[u8])| {
                 let expected: Vec<u8> = rng.random_vec(32).unwrap();
 
                 let (bob_2sm_i, ciphertext) =
-                    OneTimeTwoParty::send(bob_2sm, &bob_manager, &expected, &rng).unwrap();
+                    OneTimeTwoParty::send(bob_2sm, &bob_manager, &expected, &rng, b"fuzz").unwrap();
 
                 bob_2sm = bob_2sm_i;
 
@@ -106,7 +107,8 @@ fuzz_target!(|args: ([u8; 32], &[u8])| {
                 };
 
                 let (alice_2sm_i, alice_manager_i, received) =
-                    OneTimeTwoParty::receive(alice_2sm, alice_manager, message.ciphertext).unwrap();
+                    OneTimeTwoParty::receive(alice_2sm, alice_manager, message.ciphertext, b"fuzz")
+                        .unwrap();
 
                 alice_2sm = alice_2sm_i;
                 alice_manager = alice_manager_i;
@@ -120,7 +122,8 @@ fuzz_target!(|args: ([u8; 32], &[u8])| {
                 };
 
                 let (bob_2sm_i, bob_manager_i, received) =
-                    OneTimeTwoParty::receive(bob_2sm, bob_manager, message.ciphertext).unwrap();
+                    OneTimeTwoParty::receive(bob_2sm, bob_manager, message.ciphertext, b"fuzz")
+                        .unwrap();
 
                 bob_2sm = bob_2sm_i;
                 bob_manager = bob_manager_i;

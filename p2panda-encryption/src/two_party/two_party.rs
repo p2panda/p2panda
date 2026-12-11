@@ -150,11 +150,15 @@ where
     }
 
     /// Securely send a `plaintext` message to the other party.
+    ///
+    /// The `info` string binds the encryption to an application context and needs to match on
+    /// the receiving side.
     pub fn send(
         y: TwoPartyState<KB>,
         y_manager: &KMG::State,
         plaintext: &[u8],
         rng: &Rng,
+        info: &[u8],
     ) -> TwoPartyResult<(TwoPartyState<KB>, TwoPartyMessage)> {
         let (for_us, for_them) = Self::generate_keys(rng)?;
 
@@ -166,7 +170,7 @@ where
         };
         let plaintext_bytes = plaintext_message.to_bytes()?;
 
-        let (mut y_i, ciphertext) = Self::encrypt(y, y_manager, &plaintext_bytes, rng)?;
+        let (mut y_i, ciphertext) = Self::encrypt(y, y_manager, &plaintext_bytes, rng, info)?;
 
         let message = TwoPartyMessage {
             ciphertext,
@@ -189,9 +193,10 @@ where
         y: TwoPartyState<KB>,
         y_manager: KMG::State,
         message: TwoPartyMessage,
+        info: &[u8],
     ) -> TwoPartyResult<(TwoPartyState<KB>, KMG::State, Vec<u8>)> {
         let (mut y_i, y_manager_i, plaintext_bytes) =
-            Self::decrypt(y, y_manager, message.ciphertext, message.key_used)?;
+            Self::decrypt(y, y_manager, message.ciphertext, message.key_used, info)?;
         let plaintext_message = TwoPartyPlaintext::from_bytes(&plaintext_bytes)?;
 
         y_i.their_verifying_key = Some(plaintext_message.sender_new_verifying_key);
@@ -278,6 +283,7 @@ where
         y_manager: &KMG::State,
         plaintext: &[u8],
         rng: &Rng,
+        info: &[u8],
     ) -> TwoPartyResult<(TwoPartyState<KB>, TwoPartyCiphertext)> {
         let ciphertext = match &y.their_verifying_key {
             None => {
@@ -291,11 +297,12 @@ where
                     KMG::identity_secret(y_manager),
                     &their_prekey_bundle,
                     rng,
+                    info,
                 )?;
                 TwoPartyCiphertext::PreKey(ciphertext)
             }
             Some(their_verifying_key) => {
-                let ciphertext = hpke_seal(their_verifying_key, None, None, plaintext)?;
+                let ciphertext = hpke_seal(their_verifying_key, Some(info), None, plaintext)?;
                 TwoPartyCiphertext::Hpke(ciphertext)
             }
         };
@@ -310,6 +317,7 @@ where
         y_manager: KMG::State,
         ciphertext: TwoPartyCiphertext,
         key_used: KeyUsed,
+        info: &[u8],
     ) -> TwoPartyResult<(TwoPartyState<KB>, KMG::State, Vec<u8>)> {
         let (y_manager_i, plaintext) = match key_used {
             KeyUsed::PreKey => {
@@ -335,6 +343,7 @@ where
                         // Fails when sender used an invalid / expired pre-key for initial X3DH.
                         .map_err(|_| TwoPartyError::UnknownPreKeyUsed(ciphertext.prekey_id))?,
                     onetime_secret.as_ref(),
+                    info,
                 )?;
 
                 (y_manager_i, plaintext)
@@ -348,7 +357,7 @@ where
                     return Err(TwoPartyError::UnknownSecretUsed(0));
                 };
 
-                let plaintext = hpke_open(&ciphertext, our_received_secret_key, None, None)?;
+                let plaintext = hpke_open(&ciphertext, our_received_secret_key, Some(info), None)?;
                 (y_manager, plaintext)
             }
             KeyUsed::OwnKey(index) => {
@@ -357,7 +366,7 @@ where
                 };
 
                 let plaintext = match y.our_secret_keys.get(&index) {
-                    Some(secret) => hpke_open(&ciphertext, secret, None, None)?,
+                    Some(secret) => hpke_open(&ciphertext, secret, Some(info), None)?,
                     None => return Err(TwoPartyError::UnknownSecretUsed(index)),
                 };
 
@@ -454,6 +463,8 @@ mod tests {
 
     use super::{KeyUsed, LongTermTwoParty, OneTimeTwoParty, TwoPartyError};
 
+    const INFO: &[u8] = b"test";
+
     #[test]
     fn two_party_secret_messaging_protocol() {
         let rng = Rng::from_seed([1; 32]);
@@ -497,7 +508,7 @@ mod tests {
 
         // 1. Alice sends a message to Bob using their pre-keys for X3DH.
         let (alice_2sm, message_1) =
-            OneTimeTwoParty::send(alice_2sm, &alice_manager, b"Hello, Bob!", &rng).unwrap();
+            OneTimeTwoParty::send(alice_2sm, &alice_manager, b"Hello, Bob!", &rng, INFO).unwrap();
 
         // Alice generated their own secret key and sends the public part to Bob for future rounds.
         assert_eq!(alice_2sm.our_secret_keys.len(), 1);
@@ -519,7 +530,7 @@ mod tests {
 
         // 2. Bob receives Alice's message.
         let (bob_2sm, bob_manager, receive_1) =
-            OneTimeTwoParty::receive(bob_2sm, bob_manager, message_1).unwrap();
+            OneTimeTwoParty::receive(bob_2sm, bob_manager, message_1, INFO).unwrap();
 
         // Bob still doesn't have any generated keys yet.
         assert_eq!(bob_2sm.our_secret_keys.len(), 0);
@@ -550,9 +561,10 @@ mod tests {
 
         // 3. Alice sends another message to Bob and they receive it.
         let (alice_2sm, message_2) =
-            OneTimeTwoParty::send(alice_2sm, &alice_manager, b"How are you doing?", &rng).unwrap();
+            OneTimeTwoParty::send(alice_2sm, &alice_manager, b"How are you doing?", &rng, INFO)
+                .unwrap();
         let (bob_2sm, bob_manager, receive_2) =
-            OneTimeTwoParty::receive(bob_2sm, bob_manager, message_2).unwrap();
+            OneTimeTwoParty::receive(bob_2sm, bob_manager, message_2, INFO).unwrap();
 
         // Alice generated another secret and keeps now two of them around as Bob didn't reply yet.
         assert_eq!(alice_2sm.our_secret_keys.len(), 2);
@@ -579,8 +591,14 @@ mod tests {
         );
 
         // 4. Bob answers to Alice.
-        let (bob_2sm, message_3) =
-            OneTimeTwoParty::send(bob_2sm, &bob_manager, b"I'm alright. Thank you!", &rng).unwrap();
+        let (bob_2sm, message_3) = OneTimeTwoParty::send(
+            bob_2sm,
+            &bob_manager,
+            b"I'm alright. Thank you!",
+            &rng,
+            INFO,
+        )
+        .unwrap();
 
         // Bob used Alice's latest public key (2) to encrypt this message.
         assert_eq!(message_3.key_used, KeyUsed::OwnKey(2));
@@ -595,7 +613,7 @@ mod tests {
 
         // 5. Alice receives the message from Bob.
         let (alice_2sm, alice_manager, receive_3) =
-            OneTimeTwoParty::receive(alice_2sm, alice_manager, message_3).unwrap();
+            OneTimeTwoParty::receive(alice_2sm, alice_manager, message_3, INFO).unwrap();
 
         // Alice removed the used secret key of this message (2) and all previous secrets as well
         // (1) for forward secrecy.
@@ -605,14 +623,14 @@ mod tests {
 
         // 6. Both parties continue chatting with each other ..
         let (bob_2sm, message_4) =
-            OneTimeTwoParty::send(bob_2sm, &bob_manager, b"How are you?", &rng).unwrap();
+            OneTimeTwoParty::send(bob_2sm, &bob_manager, b"How are you?", &rng, INFO).unwrap();
         let (alice_2sm, alice_manager, receive_4) =
-            OneTimeTwoParty::receive(alice_2sm, alice_manager, message_4).unwrap();
+            OneTimeTwoParty::receive(alice_2sm, alice_manager, message_4, INFO).unwrap();
 
         let (alice_2sm, message_5) =
-            OneTimeTwoParty::send(alice_2sm, &alice_manager, b"I'm bored.", &rng).unwrap();
+            OneTimeTwoParty::send(alice_2sm, &alice_manager, b"I'm bored.", &rng, INFO).unwrap();
         let (bob_2sm, bob_manager, receive_5) =
-            OneTimeTwoParty::receive(bob_2sm, bob_manager, message_5).unwrap();
+            OneTimeTwoParty::receive(bob_2sm, bob_manager, message_5, INFO).unwrap();
 
         // Messages can be correctly decrypted.
         assert_eq!(receive_1, b"Hello, Bob!");
@@ -623,14 +641,14 @@ mod tests {
 
         // 7. They write a message to each other at the same time.
         let (bob_2sm, message_6) =
-            OneTimeTwoParty::send(bob_2sm, &bob_manager, b":-(", &rng).unwrap();
+            OneTimeTwoParty::send(bob_2sm, &bob_manager, b":-(", &rng, INFO).unwrap();
         let (alice_2sm, message_7) =
-            OneTimeTwoParty::send(alice_2sm, &alice_manager, b"Oh wait.", &rng).unwrap();
+            OneTimeTwoParty::send(alice_2sm, &alice_manager, b"Oh wait.", &rng, INFO).unwrap();
 
         let (alice_2sm, _, receive_6) =
-            OneTimeTwoParty::receive(alice_2sm, alice_manager, message_6).unwrap();
+            OneTimeTwoParty::receive(alice_2sm, alice_manager, message_6, INFO).unwrap();
         let (bob_2sm, _, receive_7) =
-            OneTimeTwoParty::receive(bob_2sm, bob_manager, message_7).unwrap();
+            OneTimeTwoParty::receive(bob_2sm, bob_manager, message_7, INFO).unwrap();
 
         assert_eq!(receive_6, b":-(");
         assert_eq!(receive_7, b"Oh wait.");
@@ -668,18 +686,19 @@ mod tests {
         // They start exchanging "secret messages" to each other in Group A.
 
         let (alice_2sm_a, message_1) =
-            LongTermTwoParty::send(alice_2sm_a, &alice_manager, b"Hello, Bob!", &rng).unwrap();
+            LongTermTwoParty::send(alice_2sm_a, &alice_manager, b"Hello, Bob!", &rng, INFO)
+                .unwrap();
 
         // Public key of "Bob" for the first round in Group A.
         let bob_verifying_key_1 = alice_2sm_a.their_verifying_key;
 
         let (bob_2sm_a, bob_manager, receive_1) =
-            LongTermTwoParty::receive(bob_2sm_a, bob_manager, message_1).unwrap();
+            LongTermTwoParty::receive(bob_2sm_a, bob_manager, message_1, INFO).unwrap();
 
         let (_bob_2sm_a, message_2) =
-            LongTermTwoParty::send(bob_2sm_a, &bob_manager, b"Hello, Alice!", &rng).unwrap();
+            LongTermTwoParty::send(bob_2sm_a, &bob_manager, b"Hello, Alice!", &rng, INFO).unwrap();
         let (_alice_2sm_a, alice_manager, receive_2) =
-            LongTermTwoParty::receive(alice_2sm_a, alice_manager, message_2).unwrap();
+            LongTermTwoParty::receive(alice_2sm_a, alice_manager, message_2, INFO).unwrap();
 
         assert_eq!(receive_1, b"Hello, Bob!");
         assert_eq!(receive_2, b"Hello, Alice!");
@@ -691,20 +710,26 @@ mod tests {
 
         // They start exchanging "secret messages" to each other.
 
-        let (alice_2sm_b, message_1) =
-            LongTermTwoParty::send(alice_2sm_b, &alice_manager, b"Hello, again, Bob!", &rng)
-                .unwrap();
+        let (alice_2sm_b, message_1) = LongTermTwoParty::send(
+            alice_2sm_b,
+            &alice_manager,
+            b"Hello, again, Bob!",
+            &rng,
+            INFO,
+        )
+        .unwrap();
 
         // Public key of "Bob" for the first round in Group B.
         let bob_verifying_key_2 = alice_2sm_b.their_verifying_key;
 
         let (bob_2sm_b, bob_manager, receive_1) =
-            LongTermTwoParty::receive(bob_2sm_b, bob_manager, message_1).unwrap();
+            LongTermTwoParty::receive(bob_2sm_b, bob_manager, message_1, INFO).unwrap();
 
         let (_bob_2sm_b, message_2) =
-            LongTermTwoParty::send(bob_2sm_b, &bob_manager, b"Hello, again, Alice!", &rng).unwrap();
+            LongTermTwoParty::send(bob_2sm_b, &bob_manager, b"Hello, again, Alice!", &rng, INFO)
+                .unwrap();
         let (_alice_2sm_b, _alice_manager, receive_2) =
-            LongTermTwoParty::receive(alice_2sm_b, alice_manager, message_2).unwrap();
+            LongTermTwoParty::receive(alice_2sm_b, alice_manager, message_2, INFO).unwrap();
 
         assert_eq!(receive_1, b"Hello, again, Bob!");
         assert_eq!(receive_2, b"Hello, again, Alice!");
@@ -743,25 +768,27 @@ mod tests {
         // Alice sends a message to Bob.
 
         let (alice_2sm, message_1) =
-            OneTimeTwoParty::send(alice_2sm, &alice_manager, b"Hello, Bob!", &rng).unwrap();
+            OneTimeTwoParty::send(alice_2sm, &alice_manager, b"Hello, Bob!", &rng, INFO).unwrap();
         let (bob_2sm, bob_manager, _receive_1) =
-            OneTimeTwoParty::receive(bob_2sm, bob_manager, message_1.clone()).unwrap();
+            OneTimeTwoParty::receive(bob_2sm, bob_manager, message_1.clone(), INFO).unwrap();
 
         // Bob receives the same message again.
 
-        let result = OneTimeTwoParty::receive(bob_2sm.clone(), bob_manager.clone(), message_1);
+        let result =
+            OneTimeTwoParty::receive(bob_2sm.clone(), bob_manager.clone(), message_1, INFO);
         std::assert_matches!(result, Err(TwoPartyError::PreKeyReuse));
 
         // Alice sends another message to Bob.
 
         let (_alice_2sm, message_2) =
-            OneTimeTwoParty::send(alice_2sm, &alice_manager, b"Hello, again, Bob!", &rng).unwrap();
+            OneTimeTwoParty::send(alice_2sm, &alice_manager, b"Hello, again, Bob!", &rng, INFO)
+                .unwrap();
         let (bob_2sm, bob_manager, _receive_2) =
-            OneTimeTwoParty::receive(bob_2sm, bob_manager, message_2.clone()).unwrap();
+            OneTimeTwoParty::receive(bob_2sm, bob_manager, message_2.clone(), INFO).unwrap();
 
         // Bob receives the same message again.
 
-        let result = OneTimeTwoParty::receive(bob_2sm, bob_manager, message_2);
+        let result = OneTimeTwoParty::receive(bob_2sm, bob_manager, message_2, INFO);
         std::assert_matches!(result, Err(TwoPartyError::Hpke(_)));
     }
 }

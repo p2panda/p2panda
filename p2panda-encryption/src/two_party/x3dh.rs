@@ -20,8 +20,8 @@ use crate::crypto::{Rng, RngError};
 use crate::key_bundle::{KeyBundleError, OneTimePreKeyId, PreKeyId};
 use crate::traits::KeyBundle;
 
-/// ASCII string identifying the application as specified in X3DH used for KDF.
-const KDF_INFO: &[u8; 7] = b"p2panda";
+/// Domain-separation string for deriving the AEAD nonce from the shared secret.
+const KDF_INFO_NONCE: &[u8] = b"p2panda-encryption/x3dh/nonce";
 
 /// Message containing encrypted payload and X3DH session-data to be delivered from sender to
 /// receiver.
@@ -45,11 +45,15 @@ pub struct X3dhCiphertext {
 }
 
 /// Encrypt message towards a receiver using X3DH protocol with their public pre-key material.
+///
+/// The `info` string identifies the application as specified in X3DH and needs to match on the
+/// receiving side.
 pub fn x3dh_encrypt<KB: KeyBundle>(
     plaintext: &[u8],
     our_identity_secret: &SecretKey,
     their_prekey_bundle: &KB,
     rng: &Rng,
+    info: &[u8],
 ) -> Result<X3dhCiphertext, X3dhError> {
     // Ensure we're not using an expired bundle of receiver.
     their_prekey_bundle.verify()?;
@@ -90,10 +94,8 @@ pub fn x3dh_encrypt<KB: KeyBundle>(
     }
 
     // SK = KDF(DH1 || DH2 || DH3 || DH4)
-    let sk: [u8; 32] = {
-        let salt = vec![0_u8; 32];
-        hkdf(&salt, &ikm, Some(KDF_INFO))?
-    };
+    let salt = [0_u8; 32];
+    let sk: [u8; 32] = hkdf(&salt, &ikm, info)?;
 
     drop(our_ephemeral_secret);
     drop(ikm);
@@ -106,7 +108,7 @@ pub fn x3dh_encrypt<KB: KeyBundle>(
         buf
     };
 
-    let nonce: AeadNonce = hkdf(b"", &sk, None)?;
+    let nonce: AeadNonce = hkdf(&salt, &sk, KDF_INFO_NONCE)?;
     let ciphertext = aead_encrypt(&sk, plaintext, nonce, Some(&ad))?;
 
     Ok(X3dhCiphertext {
@@ -128,6 +130,7 @@ pub fn x3dh_decrypt(
     our_identity_secret: &SecretKey,
     our_prekey_secret: &SecretKey,
     our_onetime_secret: Option<&SecretKey>,
+    info: &[u8],
 ) -> Result<Vec<u8>, X3dhError> {
     let our_identity_key = our_identity_secret.verifying_key()?;
 
@@ -158,10 +161,8 @@ pub fn x3dh_decrypt(
     }
 
     // SK = KDF(DH1 || DH2 || DH3 || DH4)
-    let sk: [u8; 32] = {
-        let salt = vec![0_u8; 32];
-        hkdf(&salt, &ikm, Some(KDF_INFO))?
-    };
+    let salt = [0_u8; 32];
+    let sk: [u8; 32] = hkdf(&salt, &ikm, info)?;
 
     drop(ikm);
 
@@ -173,7 +174,7 @@ pub fn x3dh_decrypt(
         buf
     };
 
-    let nonce: AeadNonce = hkdf(b"", &sk, None)?;
+    let nonce: AeadNonce = hkdf(&salt, &sk, KDF_INFO_NONCE)?;
     let plaintext = aead_decrypt(&sk, &their_ciphertext.ciphertext, nonce, Some(&ad))?;
 
     Ok(plaintext)
@@ -236,6 +237,7 @@ mod tests {
             &alice_identity_secret,
             &bob_prekey_bundle,
             &rng,
+            b"test",
         )
         .unwrap();
 
@@ -244,10 +246,21 @@ mod tests {
             &bob_identity_secret,
             &bob_prekey_secret,
             Some(&bob_onetime_secret),
+            b"test",
         )
         .unwrap();
 
         assert_eq!(b"Hello, Panda!", plaintext.as_slice());
+
+        // Decryption fails when used in a different context.
+        let result = x3dh_decrypt(
+            &ciphertext,
+            &bob_identity_secret,
+            &bob_prekey_secret,
+            Some(&bob_onetime_secret),
+            b"other",
+        );
+        assert!(result.is_err());
     }
 
     #[test]
@@ -277,11 +290,18 @@ mod tests {
             &alice_identity_secret,
             &bob_prekey_bundle,
             &rng,
+            b"test",
         )
         .unwrap();
 
-        let plaintext =
-            x3dh_decrypt(&ciphertext, &bob_identity_secret, &bob_prekey_secret, None).unwrap();
+        let plaintext = x3dh_decrypt(
+            &ciphertext,
+            &bob_identity_secret,
+            &bob_prekey_secret,
+            None,
+            b"test",
+        )
+        .unwrap();
 
         assert_eq!(b"Hello, Panda!", plaintext.as_slice());
     }
