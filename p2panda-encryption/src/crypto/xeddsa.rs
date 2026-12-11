@@ -9,7 +9,7 @@ use std::fmt;
 use curve25519_dalek::constants::ED25519_BASEPOINT_TABLE;
 use curve25519_dalek::{EdwardsPoint, MontgomeryPoint, Scalar};
 use serde::{Deserialize, Serialize};
-use subtle::ConstantTimeEq;
+use subtle::{Choice, ConditionallyNegatable, ConstantTimeEq};
 use thiserror::Error;
 
 use crate::crypto::sha2::sha2_512;
@@ -82,7 +82,8 @@ pub fn xeddsa_sign(
         //   a = -k (mod q)
         // else:
         //   a = k (mod q)
-        let a = if sign_bit == 1 { -k } else { k };
+        let mut a = k;
+        a.conditional_negate(Choice::from(sign_bit));
 
         (cap_a, a)
     };
@@ -187,6 +188,9 @@ pub enum XEdDSAError {
 
 #[cfg(test)]
 mod tests {
+    use curve25519_dalek::Scalar;
+    use curve25519_dalek::constants::ED25519_BASEPOINT_TABLE;
+
     use crate::crypto::Rng;
     use crate::crypto::x25519::SecretKey;
 
@@ -201,6 +205,23 @@ mod tests {
 
         let signature = xeddsa_sign(b"Hello, Panda!", &secret_key, &rng).unwrap();
         assert!(xeddsa_verify(b"Hello, Panda!", &verifying_key, &signature).is_ok());
+    }
+
+    #[test]
+    fn both_sign_bits() {
+        let rng = Rng::from_seed([1; 32]);
+
+        // Fixed keys which produce sign_bit = 0 and sign_bit = 1.
+        for (key_bytes, expected_sign_bit) in [([1; 32], 0), ([3; 32], 1)] {
+            let secret_key = SecretKey::from_bytes(key_bytes);
+            let k = Scalar::from_bytes_mod_order(*secret_key.as_bytes());
+            let sign_bit = (&k * ED25519_BASEPOINT_TABLE).compress().0[31] >> 7;
+            assert_eq!(sign_bit, expected_sign_bit);
+
+            let verifying_key = secret_key.verifying_key().unwrap();
+            let signature = xeddsa_sign(b"Hello, Panda!", &secret_key, &rng).unwrap();
+            assert!(xeddsa_verify(b"Hello, Panda!", &verifying_key, &signature).is_ok());
+        }
     }
 
     #[test]
