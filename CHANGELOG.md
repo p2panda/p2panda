@@ -9,6 +9,10 @@ Highlights are marked with a pancake 🥞
 
 ## Unreleased
 
+### Fixed
+
+- encryption: Check `sign_bit` in XEdDSA in constant time [#1662](https://github.com/p2panda/p2panda/pull/1662)
+
 ## [0.8.3] - 8/12/2026
 
 ### Added
