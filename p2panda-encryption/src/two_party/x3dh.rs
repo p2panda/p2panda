@@ -12,6 +12,7 @@
 //! <https://signal.org/docs/specifications/x3dh/>
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
+use zeroize::Zeroizing;
 
 use crate::crypto::aead::{AeadError, AeadNonce, aead_decrypt, aead_encrypt};
 use crate::crypto::hkdf::{HkdfError, hkdf};
@@ -59,40 +60,40 @@ pub fn x3dh_encrypt<KB: KeyBundle>(
     let our_ephemeral_secret = SecretKey::from_bytes(rng.random_array()?);
     let our_ephemeral_key = our_ephemeral_secret.verifying_key()?;
 
-    let mut ikm = Vec::with_capacity({
+    let mut ikm = Zeroizing::new(Vec::with_capacity({
         if their_prekey_bundle.onetime_prekey().is_none() {
             32 * 4
         } else {
             32 * 5
         }
-    });
+    }));
 
     ikm.extend_from_slice(&[0xFFu8; 32]); // "discontinuity bytes"
 
     // DH1 = DH(IKA, SPKB)
     ikm.extend_from_slice(
-        &our_identity_secret.calculate_agreement(their_prekey_bundle.signed_prekey())?,
+        &*our_identity_secret.calculate_agreement(their_prekey_bundle.signed_prekey())?,
     );
 
     // DH2 = DH(EKA, IKB)
     ikm.extend_from_slice(
-        &our_ephemeral_secret.calculate_agreement(their_prekey_bundle.identity_key())?,
+        &*our_ephemeral_secret.calculate_agreement(their_prekey_bundle.identity_key())?,
     );
 
     // DH3 = DH(EKA, SPKB)
     ikm.extend_from_slice(
-        &our_ephemeral_secret.calculate_agreement(their_prekey_bundle.signed_prekey())?,
+        &*our_ephemeral_secret.calculate_agreement(their_prekey_bundle.signed_prekey())?,
     );
 
     // DH4 = DH(EKA, OPKB)
     if let Some(onetime_prekey) = their_prekey_bundle.onetime_prekey() {
-        ikm.extend_from_slice(&our_ephemeral_secret.calculate_agreement(onetime_prekey)?);
+        ikm.extend_from_slice(&*our_ephemeral_secret.calculate_agreement(onetime_prekey)?);
     }
 
     // SK = KDF(DH1 || DH2 || DH3 || DH4)
-    let sk: [u8; 32] = {
+    let sk: Zeroizing<[u8; 32]> = {
         let salt = vec![0_u8; 32];
-        hkdf(&salt, &ikm, Some(KDF_INFO))?
+        Zeroizing::new(hkdf(&salt, &ikm, Some(KDF_INFO))?)
     };
 
     drop(our_ephemeral_secret);
@@ -106,7 +107,7 @@ pub fn x3dh_encrypt<KB: KeyBundle>(
         buf
     };
 
-    let nonce: AeadNonce = hkdf(b"", &sk, None)?;
+    let nonce: AeadNonce = hkdf(b"", sk.as_slice(), None)?;
     let ciphertext = aead_encrypt(&sk, plaintext, nonce, Some(&ad))?;
 
     Ok(X3dhCiphertext {
@@ -131,36 +132,38 @@ pub fn x3dh_decrypt(
 ) -> Result<Vec<u8>, X3dhError> {
     let our_identity_key = our_identity_secret.verifying_key()?;
 
-    let mut ikm = Vec::with_capacity(if our_onetime_secret.is_none() {
+    let mut ikm = Zeroizing::new(Vec::with_capacity(if our_onetime_secret.is_none() {
         32 * 4
     } else {
         32 * 5
-    });
+    }));
 
     ikm.extend_from_slice(&[0xFFu8; 32]); // "discontinuity bytes"
 
     // DH1 = DH(IKA, SPKB)
-    ikm.extend_from_slice(&our_prekey_secret.calculate_agreement(&their_ciphertext.identity_key)?);
+    ikm.extend_from_slice(&*our_prekey_secret.calculate_agreement(&their_ciphertext.identity_key)?);
 
     // DH2 = DH(EKA, IKB)
     ikm.extend_from_slice(
-        &our_identity_secret.calculate_agreement(&their_ciphertext.ephemeral_key)?,
+        &*our_identity_secret.calculate_agreement(&their_ciphertext.ephemeral_key)?,
     );
 
     // DH3 = DH(EKA, SPKB)
-    ikm.extend_from_slice(&our_prekey_secret.calculate_agreement(&their_ciphertext.ephemeral_key)?);
+    ikm.extend_from_slice(
+        &*our_prekey_secret.calculate_agreement(&their_ciphertext.ephemeral_key)?,
+    );
 
     // DH4 = DH(EKA, OPKB)
     if let Some(our_onetime_secret) = our_onetime_secret {
         ikm.extend_from_slice(
-            &our_onetime_secret.calculate_agreement(&their_ciphertext.ephemeral_key)?,
+            &*our_onetime_secret.calculate_agreement(&their_ciphertext.ephemeral_key)?,
         );
     }
 
     // SK = KDF(DH1 || DH2 || DH3 || DH4)
-    let sk: [u8; 32] = {
+    let sk: Zeroizing<[u8; 32]> = {
         let salt = vec![0_u8; 32];
-        hkdf(&salt, &ikm, Some(KDF_INFO))?
+        Zeroizing::new(hkdf(&salt, &ikm, Some(KDF_INFO))?)
     };
 
     drop(ikm);
@@ -173,7 +176,7 @@ pub fn x3dh_decrypt(
         buf
     };
 
-    let nonce: AeadNonce = hkdf(b"", &sk, None)?;
+    let nonce: AeadNonce = hkdf(b"", sk.as_slice(), None)?;
     let plaintext = aead_decrypt(&sk, &their_ciphertext.ciphertext, nonce, Some(&ad))?;
 
     Ok(plaintext)

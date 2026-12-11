@@ -11,6 +11,7 @@ use std::marker::PhantomData;
 
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
+use zeroize::Zeroizing;
 
 use crate::crypto::Rng;
 use crate::data_scheme::{GroupSecret, GroupSecretError, SecretBundle, SecretBundleState};
@@ -257,7 +258,7 @@ where
 
         // Construct a welcome message that is sent to the new member as a direct message.
         let (y_i, ciphertext) = {
-            let bundle_bytes = bundle.to_bytes()?;
+            let bundle_bytes = Zeroizing::new(bundle.to_bytes()?);
             Self::encrypt_to(y, &added, &bundle_bytes, rng)?
         };
         let direct_message = DirectMessage {
@@ -349,6 +350,7 @@ where
         let mut direct_messages: Vec<DirectMessage<ID, OP, DGM>> =
             Vec::with_capacity(recipients.len());
 
+        let group_secret_bytes = Zeroizing::new(group_secret.to_bytes()?);
         let y_i = {
             let mut y_loop = y;
             for recipient in recipients {
@@ -359,7 +361,7 @@ where
 
                 // Encrypt to every recipient.
                 let (y_next, ciphertext) =
-                    Self::encrypt_to(y_loop, recipient, &group_secret.to_bytes()?, rng)?;
+                    Self::encrypt_to(y_loop, recipient, &group_secret_bytes, rng)?;
                 y_loop = y_next;
 
                 direct_messages.push(DirectMessage {
@@ -439,7 +441,7 @@ where
         mut y: DcgkaState<ID, OP, PKI, DGM, KMG>,
         sender: &ID,
         ciphertext: TwoPartyMessage,
-    ) -> DcgkaResult<ID, OP, PKI, DGM, KMG, Vec<u8>> {
+    ) -> DcgkaResult<ID, OP, PKI, DGM, KMG, Zeroizing<Vec<u8>>> {
         let y_2sm = match y.two_party.remove(sender) {
             Some(y_2sm) => y_2sm,
             None => TwoParty::<KMG, LongTermKeyBundle>::init_to_receive(),
