@@ -7,6 +7,7 @@ use std::marker::PhantomData;
 use p2panda_core::cbor::{DecodeError, EncodeError, decode_cbor, encode_cbor};
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
+use zeroize::Zeroizing;
 
 use crate::crypto::hpke::{HpkeCiphertext, HpkeError, hpke_open, hpke_seal};
 use crate::crypto::x25519::{PublicKey, SecretKey, X25519Error};
@@ -159,12 +160,12 @@ where
         let (for_us, for_them) = Self::generate_keys(rng)?;
 
         let plaintext_message = TwoPartyPlaintext {
-            plaintext: plaintext.to_vec(),
+            plaintext: Zeroizing::new(plaintext.to_vec()),
             receiver_new_secret: for_them.their_new_secret.clone(),
             sender_new_verifying_key: for_them.our_new_verifying_key,
             sender_next_index: y.our_next_key_index,
         };
-        let plaintext_bytes = plaintext_message.to_bytes()?;
+        let plaintext_bytes = Zeroizing::new(plaintext_message.to_bytes()?);
 
         let (mut y_i, ciphertext) = Self::encrypt(y, y_manager, &plaintext_bytes, rng)?;
 
@@ -185,13 +186,15 @@ where
     }
 
     /// Handle receiving a secure message from the other party.
+    #[allow(clippy::type_complexity)]
     pub fn receive(
         y: TwoPartyState<KB>,
         y_manager: KMG::State,
         message: TwoPartyMessage,
-    ) -> TwoPartyResult<(TwoPartyState<KB>, KMG::State, Vec<u8>)> {
+    ) -> TwoPartyResult<(TwoPartyState<KB>, KMG::State, Zeroizing<Vec<u8>>)> {
         let (mut y_i, y_manager_i, plaintext_bytes) =
             Self::decrypt(y, y_manager, message.ciphertext, message.key_used)?;
+        let plaintext_bytes = Zeroizing::new(plaintext_bytes);
         let plaintext_message = TwoPartyPlaintext::from_bytes(&plaintext_bytes)?;
 
         y_i.their_verifying_key = Some(plaintext_message.sender_new_verifying_key);
@@ -241,7 +244,7 @@ pub enum TwoPartyCiphertext {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct TwoPartyPlaintext {
     /// Secret message for the receiver.
-    plaintext: Vec<u8>,
+    plaintext: Zeroizing<Vec<u8>>,
 
     /// Newly generated secret for the receiver, to be used in future 2SM rounds.
     receiver_new_secret: SecretKey,
@@ -615,11 +618,11 @@ mod tests {
             OneTimeTwoParty::receive(bob_2sm, bob_manager, message_5).unwrap();
 
         // Messages can be correctly decrypted.
-        assert_eq!(receive_1, b"Hello, Bob!");
-        assert_eq!(receive_2, b"How are you doing?");
-        assert_eq!(receive_3, b"I'm alright. Thank you!");
-        assert_eq!(receive_4, b"How are you?");
-        assert_eq!(receive_5, b"I'm bored.");
+        assert_eq!(*receive_1, b"Hello, Bob!");
+        assert_eq!(*receive_2, b"How are you doing?");
+        assert_eq!(*receive_3, b"I'm alright. Thank you!");
+        assert_eq!(*receive_4, b"How are you?");
+        assert_eq!(*receive_5, b"I'm bored.");
 
         // 7. They write a message to each other at the same time.
         let (bob_2sm, message_6) =
@@ -632,8 +635,8 @@ mod tests {
         let (bob_2sm, _, receive_7) =
             OneTimeTwoParty::receive(bob_2sm, bob_manager, message_7).unwrap();
 
-        assert_eq!(receive_6, b":-(");
-        assert_eq!(receive_7, b"Oh wait.");
+        assert_eq!(*receive_6, b":-(");
+        assert_eq!(*receive_7, b"Oh wait.");
 
         // Both Alice and Bob still only have one secret key and all other keys have been removed.
         assert_eq!(alice_2sm.our_secret_keys.len(), 1);
@@ -681,8 +684,8 @@ mod tests {
         let (_alice_2sm_a, alice_manager, receive_2) =
             LongTermTwoParty::receive(alice_2sm_a, alice_manager, message_2).unwrap();
 
-        assert_eq!(receive_1, b"Hello, Bob!");
-        assert_eq!(receive_2, b"Hello, Alice!");
+        assert_eq!(*receive_1, b"Hello, Bob!");
+        assert_eq!(*receive_2, b"Hello, Alice!");
 
         // Sometime later they start another group B with the same long-term pre-keys.
 
@@ -706,8 +709,8 @@ mod tests {
         let (_alice_2sm_b, _alice_manager, receive_2) =
             LongTermTwoParty::receive(alice_2sm_b, alice_manager, message_2).unwrap();
 
-        assert_eq!(receive_1, b"Hello, again, Bob!");
-        assert_eq!(receive_2, b"Hello, again, Alice!");
+        assert_eq!(*receive_1, b"Hello, again, Bob!");
+        assert_eq!(*receive_2, b"Hello, again, Alice!");
 
         // The keys for the first round should be different across groups.
 

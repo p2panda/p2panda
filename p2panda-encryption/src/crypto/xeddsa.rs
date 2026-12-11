@@ -11,6 +11,7 @@ use curve25519_dalek::{EdwardsPoint, MontgomeryPoint, Scalar};
 use serde::{Deserialize, Serialize};
 use subtle::ConstantTimeEq;
 use thiserror::Error;
+use zeroize::Zeroize;
 
 use crate::crypto::sha2::sha2_512;
 use crate::crypto::x25519::{PublicKey, SecretKey};
@@ -64,13 +65,13 @@ pub fn xeddsa_sign(
     let cap_m = bytes;
 
     // Z = 64 bytes secure random data (byte sequence)
-    let cap_z: [u8; SIGNATURE_SIZE] = rng.random_array()?;
+    let mut cap_z: [u8; SIGNATURE_SIZE] = rng.random_array()?;
 
     // A, a = calculate_key_pair(k)
-    let (cap_a, a) = {
+    let (cap_a, mut a) = {
         // k = Montgomery private key (integer mod q)
         let k_bytes = secret_key.as_bytes();
-        let k = Scalar::from_bytes_mod_order(*k_bytes);
+        let mut k = Scalar::from_bytes_mod_order(*k_bytes);
 
         // calculate_key_pair(k)
         let cap_e = &k * ED25519_BASEPOINT_TABLE; // E = kB
@@ -83,14 +84,14 @@ pub fn xeddsa_sign(
         // else:
         //   a = k (mod q)
         let a = if sign_bit == 1 { -k } else { k };
+        k.zeroize();
 
         (cap_a, a)
     };
 
     // r = hash1(a || M || Z) (mod q)
-    let r = Scalar::from_bytes_mod_order_wide(&{
-        sha2_512(&[&HASH_1_PREFIX, a.as_bytes(), cap_m, &cap_z])
-    });
+    let mut r_hash = sha2_512(&[&HASH_1_PREFIX, a.as_bytes(), cap_m, &cap_z]);
+    let mut r = Scalar::from_bytes_mod_order_wide(&r_hash);
 
     // R = rB
     let cap_r = (&r * ED25519_BASEPOINT_TABLE).compress();
@@ -102,6 +103,12 @@ pub fn xeddsa_sign(
 
     // s = r + ha (mod q)
     let s = r + (h * a);
+
+    // Erase secret scalars and nonce material.
+    a.zeroize();
+    r.zeroize();
+    r_hash.zeroize();
+    cap_z.zeroize();
 
     // return R || s
     let mut result = [0u8; SIGNATURE_SIZE];
