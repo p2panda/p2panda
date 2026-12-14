@@ -9,6 +9,7 @@ use p2panda_core::AnyOperation;
 ///
 /// [`AnyOperation`]: <https://docs.rs/p2panda-core/latest/p2panda_core/operation/struct.AnyOperation.html>
 #[allow(unused)]
+#[derive(Debug)]
 pub enum EventDeliveryOperation {
     Encrypted(Vec<u8>),
     Plaintext(Box<AnyOperation>),
@@ -38,6 +39,7 @@ pub enum EventDeliveryOperation {
 /// [`AnyOperation`]: <https://docs.rs/p2panda-core/latest/p2panda_core/operation/struct.AnyOperation.html>
 /// [`EventDelivery::event_stream()`]: crate::event_delivery::traits::EventDelivery::event_stream()
 #[allow(unused)]
+#[derive(Debug)]
 pub enum SubscriptionItem<MD, S> {
     Operation {
         operation: Box<EventDeliveryOperation>,
@@ -47,6 +49,7 @@ pub enum SubscriptionItem<MD, S> {
 }
 
 #[allow(unused)]
+#[derive(Debug)]
 pub enum EphemeralSubscriptionItem<S> {
     Message(Vec<u8>),
     StatusUpdate(S),
