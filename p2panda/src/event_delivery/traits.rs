@@ -5,7 +5,7 @@ use core::task::{Context, Poll};
 use futures_util::Stream;
 use p2panda_core::{AnyOperation, Topic};
 
-use crate::event_delivery::types::SubscriptionItem;
+use crate::event_delivery::types::{EphemeralSubscriptionItem, SubscriptionItem};
 use crate::streams::StreamFrom;
 
 /// Interface for event delivery solutions.
@@ -28,14 +28,23 @@ pub trait EventDelivery {
     type Subscription: EventDeliverySubscription;
 
     /// Event delivery ephemeral stream handle for publishing operations.
-    type EphemeralPublisher: EventDeliveryPublisher;
+    type EphemeralPublisher: EventDeliveryEphemeralPublisher;
     /// Event delivery ephemeral stream handle for receiving items.
-    type EphemeralSubscription: EventDeliverySubscription;
+    type EphemeralSubscription: EventDeliveryEphemeralSubscription;
 
     /// Notifications relating to the event delivery implementation.
     type SystemEvent;
 
     type Error;
+
+    // TODO:
+    //
+    // Do we want some kind of `bind()` or `spawn()` method here?
+    // This would be a prerequisite for some event delivery solutions before we're able to get a
+    // stream. For example, a TCP solution would first need to bind a local address and port (this
+    // is fallible).
+    //
+    // Or is this simply a method defined at the implementation level?
 
     /// Returns a publisher and stateful subscriber for an eventually consistent stream of
     /// messages over the given topic.
@@ -65,7 +74,7 @@ pub trait EventDelivery {
     fn ephemeral_stream(
         &self,
         topic: impl Into<Topic>,
-    ) -> impl Future<Output = (Self::EphemeralPublisher, Self::EphemeralSubscription)>;
+    ) -> impl Future<Output = Result<(Self::EphemeralPublisher, Self::EphemeralSubscription), Self::Error>>;
 
     /// Returns a stream of system events.
     ///
@@ -73,7 +82,9 @@ pub trait EventDelivery {
     /// changes or discovery events, which are not associated with a specific topic.
     ///
     /// Any events generated before this method is called should _not_ be emitted.
-    fn event_stream(&self) -> impl Stream<Item = Self::SystemEvent>;
+    fn event_stream(
+        &self,
+    ) -> impl Future<Output = Result<impl Stream<Item = Self::SystemEvent>, Self::Error>>;
 }
 
 /// Event delivery stream handle for receiving items.
@@ -125,5 +136,35 @@ pub trait EventDeliveryPublisher {
         &self,
         ctx: &mut Context,
         operation: AnyOperation,
+    ) -> Poll<Result<(), Self::Error>>;
+}
+
+#[allow(unused)]
+pub trait EventDeliveryEphemeralSubscription {
+    type Error;
+
+    type Message;
+
+    fn topic(&self) -> Topic;
+
+    #[allow(clippy::type_complexity)]
+    fn poll_recv(
+        &mut self,
+        ctx: &mut Context,
+    ) -> Poll<Result<EphemeralSubscriptionItem<Self::Message>, Self::Error>>;
+}
+
+#[allow(unused)]
+pub trait EventDeliveryEphemeralPublisher {
+    type Error;
+
+    fn topic(&self) -> Topic;
+
+    fn poll_send(
+        &self,
+        ctx: &mut Context,
+        // TODO: Maybe we rather want to define type bounds here...
+        // We could say: "Give me anything that implements `Serialize`".
+        message: Vec<u8>,
     ) -> Poll<Result<(), Self::Error>>;
 }

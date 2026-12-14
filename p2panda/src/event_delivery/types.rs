@@ -41,7 +41,13 @@ pub enum EventDeliveryOperation {
 pub enum SubscriptionItem<MD, S> {
     Operation {
         operation: Box<EventDeliveryOperation>,
-        meta_data: MD,
+        metadata: MD,
     },
+    StatusUpdate(S),
+}
+
+#[allow(unused)]
+pub enum EphemeralSubscriptionItem<S> {
+    Message(Vec<u8>),
     StatusUpdate(S),
 }
