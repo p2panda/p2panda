@@ -139,6 +139,7 @@ where
 /// Handle to a sync subscription.
 ///
 /// The stream can be used to receive messages from the stream.
+#[derive(Debug)]
 pub struct SyncSubscription<E> {
     topic: Topic,
     // Messages sent directly from the topic manager.

@@ -6,3 +6,4 @@ mod network;
 
 pub use config::IrohNetworkConfig;
 pub use mdns::MdnsDiscoveryMode;
+pub use network::{IrohNetwork, IrohNetworkError};
