@@ -8,6 +8,7 @@ use curve25519_dalek::scalar::clamp_integer;
 use rand::{CryptoRng, RngExt};
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
+use zeroize::Zeroizing;
 
 use crate::crypto::Secret;
 
@@ -52,11 +53,11 @@ impl SecretKey {
     pub fn calculate_agreement(
         &self,
         their_public: &PublicKey,
-    ) -> Result<[u8; SHARED_SECRET_SIZE], X25519Error> {
+    ) -> Result<Zeroizing<[u8; SHARED_SECRET_SIZE]>, X25519Error> {
         let static_secret = x25519_dalek::StaticSecret::from(*self.0.as_bytes());
         let shared_secret =
             static_secret.diffie_hellman(&x25519_dalek::PublicKey::from(their_public.to_bytes()));
-        Ok(shared_secret.to_bytes())
+        Ok(Zeroizing::new(shared_secret.to_bytes()))
     }
 }
 

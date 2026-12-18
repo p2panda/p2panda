@@ -47,7 +47,7 @@ sha2 = "0.11.3"
 subtle = "2.6.1"
 thiserror = { workspace = true }
 x25519-dalek = { version = "3.0.0", features = ["static_secrets"] }
-zeroize = { version = "1.9.2", features = ["derive"] }
+zeroize = { version = "1.9.2", features = ["derive", "serde"] }
 
 [dev-dependencies]
 p2panda-core = { workspace = true, features = ["rng", "test_utils"] }
