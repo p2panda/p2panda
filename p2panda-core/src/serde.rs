@@ -179,7 +179,7 @@ impl<'de> Deserialize<'de> for Topic {
 
 impl<A, L> Serialize for Cursor<A, L>
 where
-    A: Author,
+    A: Author + Serialize,
     L: LogId,
 {
     fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
@@ -195,7 +195,7 @@ where
 
 impl<'de, A, L> Deserialize<'de> for Cursor<A, L>
 where
-    A: Author,
+    A: Author + Deserialize<'de>,
     L: LogId,
 {
     fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
@@ -208,7 +208,7 @@ where
 
         impl<'de, A, L> Visitor<'de> for CursorVisitor<A, L>
         where
-            A: Author,
+            A: Author + Deserialize<'de>,
             L: LogId,
         {
             type Value = Cursor<A, L>;
