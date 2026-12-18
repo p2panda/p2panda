@@ -10,19 +10,7 @@ use crate::logs::SeqNum;
 use crate::operation::{Body, PayloadSize};
 
 /// Identifier of an operation author.
-pub trait Author:
-    Copy
-    + Clone
-    + Display
-    + Debug
-    + PartialEq
-    + Eq
-    + Ord
-    + StdHash
-    + Serialize
-    + for<'de> Deserialize<'de>
-{
-}
+pub trait Author: Copy + Clone + Display + Debug + PartialEq + Eq + Ord + StdHash {}
 
 /// Identifier of a single operation.
 pub trait OperationId: Copy + Clone + Display + Debug + PartialEq + Eq + Ord + StdHash {}
