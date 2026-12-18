@@ -27,7 +27,7 @@ pub type MemberId = usize;
 ///
 /// This contains the sender again as we need unique message ids and just using the sequence number
 /// would not be sufficient.
-#[derive(Copy, Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Copy, Clone, Debug, PartialEq, Eq, Hash, Ord, PartialOrd, Serialize, Deserialize)]
 pub struct MessageId {
     pub sender: MemberId,
     pub seq: usize,
@@ -56,3 +56,5 @@ impl Display for MessageId {
 }
 
 impl OperationId for MessageId {}
+
+impl p2panda_core::traits::OperationId for MessageId {}
