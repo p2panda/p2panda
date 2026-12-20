@@ -3,6 +3,7 @@
 use p2panda_core::cbor::{decode_cbor, encode_cbor};
 use p2panda_core::traits::Author;
 use p2panda_core::{Cursor, LogId};
+use serde::{Deserialize, Serialize};
 use sqlx::{query, query_scalar};
 
 use crate::cursors::CursorStore;
@@ -10,7 +11,7 @@ use crate::{SqliteError, SqliteStore};
 
 impl<A, L> CursorStore<A, L> for SqliteStore
 where
-    A: Author,
+    A: Author + Serialize + for<'de> Deserialize<'de>,
     L: LogId,
 {
     type Error = SqliteError;

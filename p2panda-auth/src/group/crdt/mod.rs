@@ -74,11 +74,13 @@ pub(crate) type GroupStates<ID, C> = HashMap<ID, GroupMembersState<GroupMember<I
     derive(Deserialize, Serialize),
     serde(bound(
         deserialize = "
+            ID: Deserialize<'de>,
             OP: Deserialize<'de>,
             M: Deserialize<'de>,
             C: Deserialize<'de>,
         ",
         serialize = "
+            ID: Serialize,
             OP: Serialize,
             M: Serialize,
             C: Serialize,
@@ -412,11 +414,13 @@ where
     derive(Deserialize, Serialize),
     serde(bound(
         deserialize = "
+            ID: Deserialize<'de>,
             OP: Deserialize<'de>,
             M: Deserialize<'de>,
             C: Deserialize<'de>,
         ",
         serialize = "
+            ID: Serialize,
             OP: Serialize,
             M: Serialize,
             C: Serialize,
