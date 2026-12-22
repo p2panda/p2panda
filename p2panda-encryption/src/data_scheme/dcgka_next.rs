@@ -110,7 +110,7 @@ where
         y.members.insert(y.my_id);
 
         let control_message = KeyAgreementAction::Create {
-            secret_id: group_secret.id(),
+            group_secret_id: group_secret.id(),
         };
         let recipients = y.members.clone();
 
@@ -124,26 +124,30 @@ where
     }
 
     /// Changes the members of the group, with a new secret if somebody might have lost access.
+    ///
+    /// For every other member we send them the `latest_group_secrets` we hold and they do not know
+    /// yet in a direct message (also dead ones). What these transitively lead to is not sent. A
+    /// member who knows everything from our perspective gets no direct message.
     pub fn incorporate(
         mut y: DcgkaState<ID, PKI, KMG>,
         next_members: Vec<ID>,
         membership_change: MembershipChange<OP>,
-        mut secrets: Vec<GroupSecret>,
+        mut latest_group_secrets: Vec<GroupSecret>,
         rng: &Rng,
     ) -> DcgkaResult<ID, PKI, KMG, OperationOutput<ID, OP>> {
         let next_members = HashSet::from_iter(next_members);
         let added = next_members.difference(&y.members).copied().collect();
         y.members = next_members;
 
-        let (attenuation_ids, secret_id, recipients) = match membership_change {
+        let (attenuation_ids, group_secret_id, recipients) = match membership_change {
             MembershipChange::NoAttenuation => (Vec::new(), None, added),
             MembershipChange::Attenuation {
                 attenuation_ids,
                 new_secret,
             } => {
-                let secret_id = new_secret.id();
-                secrets.push(new_secret);
-                (attenuation_ids, Some(secret_id), y.members.clone())
+                let group_secret_id = new_secret.id();
+                latest_group_secrets.push(new_secret);
+                (attenuation_ids, Some(group_secret_id), y.members.clone())
             }
             MembershipChange::SelfRemoval { attenuation_ids } => {
                 (attenuation_ids, None, y.members.clone())
@@ -152,11 +156,11 @@ where
 
         let control_message = KeyAgreementAction::Incorporate {
             attenuation_ids,
-            secret_id,
+            group_secret_id,
         };
 
         // TODO: With the secret chain in place we only need to send the latest secrets.
-        Self::distribute(y, control_message, recipients, &secrets, rng)
+        Self::distribute(y, control_message, recipients, &latest_group_secrets, rng)
     }
 
     /// Establishes a new secret for the group.
@@ -166,7 +170,7 @@ where
         rng: &Rng,
     ) -> DcgkaResult<ID, PKI, KMG, OperationOutput<ID, OP>> {
         let control_message = KeyAgreementAction::Update {
-            secret_id: group_secret.id(),
+            group_secret_id: group_secret.id(),
         };
         let recipients = y.members.clone();
 
@@ -182,9 +186,6 @@ where
     /// Encrypts secrets towards every recipient, except of ourselves.
     //
     // TODO: Make this a trait to allow different key distribution schemes.
-    //
-    // TODO: This distributes _all_ group secrets currently, we want to only deliver the latest (and
-    // rely on the "group secret chain" instead).
     fn distribute(
         mut y: DcgkaState<ID, PKI, KMG>,
         action: KeyAgreementAction<OP>,
@@ -204,7 +205,7 @@ where
             y = y_i;
             direct_messages.push(DirectMessage {
                 recipient,
-                secret_ids: group_secrets.iter().map(|secret| secret.id()).collect(),
+                group_secret_ids: group_secrets.iter().map(|secret| secret.id()).collect(),
                 ciphertext,
             });
         }
@@ -291,19 +292,19 @@ pub enum MembershipChange<OP> {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum KeyAgreementAction<OP> {
     /// A new encrypted group state is created with a first group secret.
-    Create { secret_id: GroupSecretId },
+    Create { group_secret_id: GroupSecretId },
 
     /// The members changed: somebody might have been added or lost access. It names the
     /// attenuations and - if there are any - introduces a new group secret (unless the author is
     /// not a member anymore after this action, for example self-removal).
     Incorporate {
         attenuation_ids: Vec<OP>,
-        secret_id: Option<GroupSecretId>,
+        group_secret_id: Option<GroupSecretId>,
     },
 
     /// We refresh the entropy in the group by introducing a new group secret to all current
     /// members.
-    Update { secret_id: GroupSecretId },
+    Update { group_secret_id: GroupSecretId },
 
     /// Send missing group secrets to members who do not hold them, for example because they have
     /// been added concurrently to when a new group secret was introduced.
@@ -371,7 +372,7 @@ pub struct OperationOutput<ID, OP> {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct DirectMessage<ID> {
     pub recipient: ID,
-    pub secret_ids: Vec<GroupSecretId>,
+    pub group_secret_ids: Vec<GroupSecretId>,
     pub ciphertext: TwoPartyMessage,
 }
 

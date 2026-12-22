@@ -12,7 +12,9 @@ use crate::data_scheme::dcgka_next::{
     Dcgka, DcgkaError, DcgkaState, DirectMessage, KeyAgreementAction, MembershipChange,
     OperationOutput, ProcessInput,
 };
-use crate::data_scheme::group_secret_next::{GroupSecret, SecretBundle, SecretBundleState};
+use crate::data_scheme::group_secret_next::{
+    GroupSecret, GroupSecretInfo, SecretBundle, SecretBundleState,
+};
 use crate::key_bundle::LongTermKeyBundle;
 use crate::traits::{IdentityManager, IdentityRegistry, PreKeyManager, PreKeyRegistry};
 
@@ -68,10 +70,14 @@ pub struct EncryptionGroup<ID, OP, F, PKI, KMG> {
 
 #[derive(Debug, Serialize, Deserialize)]
 #[cfg_attr(any(test, feature = "test_utils"), derive(Clone))]
-#[serde(bound(serialize = "ID: Serialize", deserialize = "ID: Deserialize<'de>"))]
-pub struct EncryptionState<ID, PKI, KMG>
+#[serde(bound(
+    serialize = "ID: Serialize, OP: Serialize",
+    deserialize = "ID: Deserialize<'de>, OP: Deserialize<'de>"
+))]
+pub struct EncryptionState<ID, OP, PKI, KMG>
 where
     ID: Author,
+    OP: OperationId,
     PKI: IdentityRegistry<ID, PKI::State> + PreKeyRegistry<ID, LongTermKeyBundle>,
     PKI::State: Clone,
     KMG: IdentityManager<KMG::State> + PreKeyManager,
@@ -79,7 +85,7 @@ where
 {
     pub my_id: ID,
     pub dcgka: DcgkaState<ID, PKI, KMG>,
-    pub secrets: SecretBundleState,
+    pub secrets: SecretBundleState<ID, OP>,
 }
 
 impl<ID, OP, F, PKI, KMG> EncryptionGroup<ID, OP, F, PKI, KMG>
@@ -92,7 +98,11 @@ where
     KMG: IdentityManager<KMG::State> + PreKeyManager,
     KMG::State: Clone,
 {
-    pub fn init(my_id: ID, my_keys: KMG::State, pki: PKI::State) -> EncryptionState<ID, PKI, KMG> {
+    pub fn init(
+        my_id: ID,
+        my_keys: KMG::State,
+        pki: PKI::State,
+    ) -> EncryptionState<ID, OP, PKI, KMG> {
         EncryptionState {
             my_id,
             dcgka: Dcgka::<ID, OP, PKI, KMG>::init(my_id, my_keys, pki),
@@ -102,12 +112,12 @@ where
 
     /// Creates a new encrypted group.
     pub fn create(
-        mut y: EncryptionState<ID, PKI, KMG>,
+        mut y: EncryptionState<ID, OP, PKI, KMG>,
         initial_members: Vec<ID>,
         forge: &F,
         rng: &Rng,
     ) -> GroupResult<F::Operation, ID, OP, F, PKI, KMG> {
-        let secret = SecretBundle::generate(rng);
+        let secret = SecretBundle::<ID, OP>::generate(rng);
 
         let (y_dcgka_i, output) = Dcgka::create(y.dcgka, initial_members, &secret, rng)?;
         y.dcgka = y_dcgka_i;
@@ -162,7 +172,7 @@ where
     /// If no membership has changed and no attenuations were mentioned we can still publish a
     /// "no-op" key agreement operation, simply to acknowledge a changed auth state.
     pub fn incorporate(
-        mut y: EncryptionState<ID, PKI, KMG>,
+        mut y: EncryptionState<ID, OP, PKI, KMG>,
         next_members: Vec<ID>,
         attenuation_ids: Vec<OP>,
         forge: &F,
@@ -174,7 +184,7 @@ where
         } else if next_members.contains(&y.my_id) {
             // One or more members might have been removed from the group. Since we are still in the
             // group ourselves we can introduce a new secret for post-compromise security.
-            let secret = SecretBundle::generate(rng);
+            let secret = SecretBundle::<ID, OP>::generate(rng);
             (
                 MembershipChange::Attenuation {
                     attenuation_ids,
@@ -208,11 +218,11 @@ where
     // TODO: Do we want to expose this method? It will get called automatically and optional updates
     // do not have much function without forward secrecy.
     pub fn update(
-        mut y: EncryptionState<ID, PKI, KMG>,
+        mut y: EncryptionState<ID, OP, PKI, KMG>,
         forge: &F,
         rng: &Rng,
     ) -> GroupResult<F::Operation, ID, OP, F, PKI, KMG> {
-        let secret = SecretBundle::generate(rng);
+        let secret = SecretBundle::<ID, OP>::generate(rng);
 
         let (y_dcgka_i, output) = Dcgka::update(y.dcgka, &secret, rng)?;
         y.dcgka = y_dcgka_i;
@@ -222,7 +232,7 @@ where
 
     /// Processes a remote operation.
     pub fn process_remote(
-        mut y: EncryptionState<ID, PKI, KMG>,
+        mut y: EncryptionState<ID, OP, PKI, KMG>,
         next_members: Vec<ID>,
         operation: &F::Operation,
     ) -> GroupResult<Option<F::Operation>, ID, OP, F, PKI, KMG> {
@@ -246,7 +256,18 @@ where
         y.dcgka = y_dcgka_i;
 
         for secret in secrets {
-            y.secrets = SecretBundle::insert(y.secrets, secret);
+            // TODO: Compute list of members who know about this secret.
+            let known_by = Vec::new();
+
+            y.secrets = SecretBundle::insert(
+                y.secrets,
+                GroupSecretInfo {
+                    id: secret.id(),
+                    secret: Some(secret),
+                    introduced_by: operation.hash(),
+                    known_by,
+                },
+            );
         }
 
         // TODO: React with UPDATE or FORWARD.
@@ -259,7 +280,7 @@ where
     /// This forges a new key agreement operation internally which needs to be published and
     /// persists the newly generated secret (if any given) in our secrets bundle.
     fn process_local(
-        mut y: EncryptionState<ID, PKI, KMG>,
+        mut y: EncryptionState<ID, OP, PKI, KMG>,
         output: OperationOutput<ID, OP>,
         secret: Option<GroupSecret>,
         forge: &F,
@@ -273,7 +294,18 @@ where
             .map_err(GroupError::Forge)?;
 
         if let Some(secret) = secret {
-            y.secrets = SecretBundle::insert(y.secrets, secret);
+            // TODO: Compute list of members who know about this secret.
+            let known_by = Vec::new();
+
+            y.secrets = SecretBundle::<ID, OP>::insert(
+                y.secrets,
+                GroupSecretInfo {
+                    id: secret.id(),
+                    secret: Some(secret),
+                    introduced_by: operation.hash(),
+                    known_by,
+                },
+            );
         }
 
         Ok((y, operation))
@@ -281,7 +313,7 @@ where
 }
 
 pub type GroupResult<T, ID, OP, F, PKI, KMG> =
-    Result<(EncryptionState<ID, PKI, KMG>, T), GroupError<ID, OP, F, PKI, KMG>>;
+    Result<(EncryptionState<ID, OP, PKI, KMG>, T), GroupError<ID, OP, F, PKI, KMG>>;
 
 #[derive(Debug, Error)]
 pub enum GroupError<ID, OP, F, PKI, KMG>
@@ -321,7 +353,7 @@ mod tests {
         KeyAgreementOperation,
     };
 
-    type TestGroupState = EncryptionState<MemberId, KeyRegistry<MemberId>, KeyManager>;
+    type TestGroupState = EncryptionState<MemberId, MessageId, KeyRegistry<MemberId>, KeyManager>;
 
     #[derive(Debug)]
     struct TestOperation {
@@ -438,15 +470,15 @@ mod tests {
             KeyManager::init_and_generate_prekey(&identity_secret, Lifetime::default(), &rng)
                 .unwrap()
         };
-        let bob_registry = KeyRegistry::<MemberId>::init();
+        let _bob_registry = KeyRegistry::<MemberId>::init();
         let bob_prekey_bundle = KeyManager::prekey_bundle(&bob_manager).unwrap();
 
-        let charlie_manager = {
+        let _charlie_manager = {
             let identity_secret = SecretKey::from_bytes(rng.random_array());
             KeyManager::init_and_generate_prekey(&identity_secret, Lifetime::default(), &rng)
                 .unwrap()
         };
-        let charlie_registry = KeyRegistry::<MemberId>::init();
+        let _charlie_registry = KeyRegistry::<MemberId>::init();
         let charlie_prekey_bundle = KeyManager::prekey_bundle(&bob_manager).unwrap();
 
         // Alice registers Bob's and Charlie's prekeys.
@@ -469,7 +501,7 @@ mod tests {
 
         let alice_forge = TestForge::new(alice);
 
-        let (alice_y_i, alice_op_1) =
+        let (_alice_y_i, alice_op_1) =
             EncryptionGroup::create(alice_y, vec![alice, bob, charlie], &alice_forge, &rng)
                 .unwrap();
 
