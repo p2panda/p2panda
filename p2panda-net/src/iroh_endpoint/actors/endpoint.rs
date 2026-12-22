@@ -88,6 +88,8 @@ pub struct IrohState {
     relay_map: iroh::RelayMap,
     address_book: AddressBook,
     hooks: EndpointHooksList,
+    dns_resolver: Option<iroh::dns::DnsResolver>,
+    captive_portal_check: bool,
     endpoint: Option<iroh::Endpoint>,
     protocols: ProtocolMap,
     accept_handle: Option<JoinHandle<()>>,
@@ -102,6 +104,8 @@ pub type IrohEndpointArgs = (
     iroh::RelayMap,
     AddressBook,
     EndpointHooksList,
+    Option<iroh::dns::DnsResolver>,
+    bool,
 );
 
 #[derive(Default)]
@@ -119,7 +123,16 @@ impl ThreadLocalActor for IrohEndpoint {
         myself: ActorRef<Self::Msg>,
         args: Self::Arguments,
     ) -> Result<Self::State, ActorProcessingErr> {
-        let (network_id, signing_key, config, relay_map, address_book, hooks) = args;
+        let (
+            network_id,
+            signing_key,
+            config,
+            relay_map,
+            address_book,
+            hooks,
+            dns_resolver,
+            captive_portal_check,
+        ) = args;
 
         // Automatically bind iroh endpoint after actor start.
         myself.send_message(ToIrohEndpoint::Bind)?;
@@ -131,6 +144,8 @@ impl ThreadLocalActor for IrohEndpoint {
             relay_map,
             address_book,
             hooks,
+            dns_resolver,
+            captive_portal_check,
             endpoint: None,
             protocols: Arc::default(),
             accept_handle: None,
@@ -197,7 +212,14 @@ impl ThreadLocalActor for IrohEndpoint {
                 );
 
                 // Create and bind the endpoint to the socket.
-                let endpoint = iroh::Endpoint::builder(presets::Minimal)
+                let mut net_report = iroh::NetReportConfig::default();
+                net_report.captive_portal_check = state.captive_portal_check;
+                let mut builder = iroh::Endpoint::builder(presets::Minimal);
+                if let Some(resolver) = &state.dns_resolver {
+                    builder = builder.dns_resolver(resolver.clone());
+                }
+                let endpoint = builder
+                    .net_report_config(net_report)
                     .relay_mode(relay_mode)
                     .address_lookup(address_book_discovery)
                     .secret_key(from_signing_key(state.signing_key.clone()))

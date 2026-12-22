@@ -1,6 +1,12 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
+use std::net::{Ipv4Addr, Ipv6Addr};
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+use futures_util::future::BoxFuture;
 use iroh::EndpointAddr;
+use iroh::dns::{BoxIter, DnsError, DnsResolver, Resolver, TxtRecordData};
 use iroh::endpoint::{AfterHandshakeOutcome, BeforeConnectOutcome, Connection, EndpointHooks};
 use iroh::protocol::ProtocolHandler;
 use p2panda_core::VerifyingKey;
@@ -27,7 +33,7 @@ async fn configure_authentication_per_relay() {
     let public_relay_url: iroh::RelayUrl = "https://public-relay.example.com".parse().unwrap();
 
     let address_book = AddressBook::builder().spawn().await.unwrap();
-    let (_, _, _, relay_map, _, _) = Builder::new(address_book)
+    let (_, _, _, relay_map, _, _, _, _) = Builder::new(address_book)
         .relay_url_with_token(first_relay_url.clone(), FIRST_AUTH_TOKEN)
         .relay_url_with_token(second_relay_url.clone(), SECOND_AUTH_TOKEN)
         .relay_url(public_relay_url.clone())
@@ -53,7 +59,7 @@ async fn configure_authentication_per_relay() {
 async fn relay_authentication_is_optional() {
     let relay_url: iroh::RelayUrl = "https://relay.example.com".parse().unwrap();
     let address_book = AddressBook::builder().spawn().await.unwrap();
-    let (_, _, _, relay_map, _, _) = Builder::new(address_book)
+    let (_, _, _, relay_map, _, _, _, _) = Builder::new(address_book)
         .relay_url(relay_url.clone())
         .build_args();
 
@@ -205,5 +211,139 @@ async fn establish_connection() {
     }
 
     // Shut down connection and actors.
+    connection.close(0u32.into(), b"bye!");
+}
+
+/// DNS resolver which records every name it is asked for and answers none of them.
+#[derive(Debug, Clone, Default)]
+struct RecordingResolver {
+    lookups: Arc<Mutex<Vec<String>>>,
+}
+
+impl RecordingResolver {
+    fn lookups(&self) -> Vec<String> {
+        self.lookups.lock().unwrap().clone()
+    }
+
+    fn record<T: Send + 'static>(
+        &self,
+        host: String,
+    ) -> BoxFuture<'static, Result<BoxIter<T>, DnsError>> {
+        self.lookups.lock().unwrap().push(host);
+        Box::pin(async { Ok(Box::new(std::iter::empty()) as BoxIter<T>) })
+    }
+}
+
+impl Resolver for RecordingResolver {
+    fn lookup_ipv4(&self, host: String) -> BoxFuture<'static, Result<BoxIter<Ipv4Addr>, DnsError>> {
+        self.record(host)
+    }
+
+    fn lookup_ipv6(&self, host: String) -> BoxFuture<'static, Result<BoxIter<Ipv6Addr>, DnsError>> {
+        self.record(host)
+    }
+
+    fn lookup_txt(
+        &self,
+        host: String,
+    ) -> BoxFuture<'static, Result<BoxIter<TxtRecordData>, DnsError>> {
+        self.record(host)
+    }
+
+    fn clear_cache(&self) {}
+
+    fn reset(&self) -> Box<dyn Resolver> {
+        Box::new(self.clone())
+    }
+}
+
+#[tokio::test]
+async fn dns_resolver_and_captive_portal_check_options() {
+    // Without the options iroh's default resolver is used and the captive-portal probe stays on.
+    let address_book = AddressBook::builder().spawn().await.unwrap();
+    let (_, _, _, _, _, _, dns_resolver, captive_portal_check) =
+        Builder::new(address_book).build_args();
+    assert!(dns_resolver.is_none());
+    assert!(captive_portal_check);
+
+    let address_book = AddressBook::builder().spawn().await.unwrap();
+    let (_, _, _, _, _, _, dns_resolver, captive_portal_check) = Builder::new(address_book)
+        .dns_resolver(DnsResolver::custom(RecordingResolver::default()))
+        .captive_portal_check(false)
+        .build_args();
+    assert!(dns_resolver.is_some());
+    assert!(!captive_portal_check);
+}
+
+#[tokio::test]
+async fn establish_connection_with_custom_dns_resolver() {
+    setup_logging();
+
+    let mut alice_args = test_args();
+    let bob_args = test_args();
+
+    let alice_resolver = RecordingResolver::default();
+    let bob_resolver = RecordingResolver::default();
+
+    let alice_address_book = AddressBook::builder().spawn().await.unwrap();
+    let bob_address_book = AddressBook::builder().spawn().await.unwrap();
+
+    // Both endpoints use a resolver which answers no names, no relay and no captive-portal probe.
+    let alice_endpoint = Endpoint::builder(alice_address_book)
+        .config(alice_args.iroh_config.clone())
+        .signing_key(alice_args.signing_key.clone())
+        .dns_resolver(DnsResolver::custom(alice_resolver.clone()))
+        .captive_portal_check(false)
+        .spawn()
+        .await
+        .unwrap();
+
+    let bob_endpoint = Endpoint::builder(bob_address_book.clone())
+        .config(bob_args.iroh_config.clone())
+        .signing_key(bob_args.signing_key.clone())
+        .dns_resolver(DnsResolver::custom(bob_resolver.clone()))
+        .captive_portal_check(false)
+        .spawn()
+        .await
+        .unwrap();
+
+    alice_endpoint
+        .accept(ECHO_PROTOCOL_ID, EchoProtocol)
+        .await
+        .unwrap();
+
+    bob_address_book
+        .insert_node_info(alice_args.node_info())
+        .await
+        .unwrap();
+
+    // Bob reaches Alice over loopback.
+    let connection = bob_endpoint
+        .connect(alice_args.verifying_key, ECHO_PROTOCOL_ID)
+        .await
+        .expect("connection establishment should not fail");
+
+    let (mut tx, mut rx) = connection.open_bi().await.expect("establish bi-di stream");
+    tx.write_all(b"no names needed").await.unwrap();
+    tx.finish().unwrap();
+    let response = rx.read_to_end(1000).await.unwrap();
+    assert_eq!(&response, b"no names needed");
+
+    // Neither node looked up a name to get there.
+    assert!(alice_resolver.lookups().is_empty());
+    assert!(bob_resolver.lookups().is_empty());
+
+    // The iroh endpoint resolves names with the resolver it was given.
+    let iroh_endpoint = bob_endpoint.endpoint().await.unwrap();
+    let addrs: Vec<_> = iroh_endpoint
+        .dns_resolver()
+        .unwrap()
+        .lookup_ipv4("example.invalid", Duration::from_secs(1))
+        .await
+        .unwrap()
+        .collect();
+    assert!(addrs.is_empty());
+    assert_eq!(bob_resolver.lookups(), vec!["example.invalid".to_string()]);
+
     connection.close(0u32.into(), b"bye!");
 }

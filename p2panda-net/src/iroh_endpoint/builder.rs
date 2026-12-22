@@ -20,6 +20,8 @@ pub struct Builder {
     relays: HashMap<iroh::RelayUrl, Option<String>>,
     address_book: AddressBook,
     hooks: EndpointHooksList,
+    dns_resolver: Option<iroh::dns::DnsResolver>,
+    captive_portal_check: bool,
 }
 
 impl Builder {
@@ -31,6 +33,8 @@ impl Builder {
             relays: HashMap::new(),
             address_book,
             hooks: EndpointHooksList::new(),
+            dns_resolver: None,
+            captive_portal_check: true,
         }
     }
 
@@ -93,6 +97,19 @@ impl Builder {
         self
     }
 
+    /// Sets the resolver iroh looks names up with, in place of its default, which reads the
+    /// system's configuration and falls back to public DNS servers.
+    pub fn dns_resolver(mut self, resolver: iroh::dns::DnsResolver) -> Self {
+        self.dns_resolver = Some(resolver);
+        self
+    }
+
+    /// Whether iroh probes its relays for a captive portal (a plain HTTP request). On by default.
+    pub fn captive_portal_check(mut self, check: bool) -> Self {
+        self.captive_portal_check = check;
+        self
+    }
+
     pub(crate) fn build_args(self) -> IrohEndpointArgs {
         let network_id = self.network_id.unwrap_or(DEFAULT_NETWORK_ID);
         let signing_key = self.signing_key.unwrap_or_default();
@@ -114,6 +131,8 @@ impl Builder {
             relay_map,
             self.address_book,
             self.hooks,
+            self.dns_resolver,
+            self.captive_portal_check,
         )
     }
 
