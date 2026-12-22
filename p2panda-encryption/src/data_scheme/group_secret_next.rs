@@ -4,9 +4,11 @@
 //! decrypt data.
 use std::collections::HashMap;
 use std::hash::Hash as StdHash;
+use std::marker::PhantomData;
 
 use p2panda_core::cbor::{DecodeError, EncodeError};
 use p2panda_core::rng::Rng;
+use p2panda_core::{Author, OperationId};
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
@@ -50,6 +52,21 @@ impl StdHash for GroupSecret {
     }
 }
 
+#[derive(Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(any(test, feature = "test_utils"), derive(Clone))]
+pub struct GroupSecretInfo<ID, OP> {
+    pub id: GroupSecretId,
+
+    /// AEAD key, if we hold it.
+    pub secret: Option<GroupSecret>,
+
+    /// Operation which introduced the secret.
+    pub introduced_by: OP,
+
+    /// Authors who know the secret.
+    pub known_by: Vec<ID>,
+}
+
 /// Bundle of all secrets used by a group to encrypt and decrypt it's data.
 ///
 /// Peers manage all secrets they generated or learned about in this bundle. New secrets are added
@@ -58,32 +75,46 @@ impl StdHash for GroupSecret {
 /// Secrets inside the bundle can be removed if the application considers them due, otherwise a
 /// bundle will grow in size and no forward secrecy is given.
 #[derive(Debug)]
-pub struct SecretBundle;
+pub struct SecretBundle<ID, OP> {
+    _marker: PhantomData<(ID, OP)>,
+}
 
 #[derive(Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(any(test, feature = "test_utils"), derive(Clone))]
-pub struct SecretBundleState {
-    secrets: HashMap<GroupSecretId, GroupSecret>,
+pub struct SecretBundleState<ID, OP> {
+    secrets: HashMap<GroupSecretId, GroupSecretInfo<ID, OP>>,
 }
 
-impl SecretBundleState {
+impl<ID, OP> SecretBundleState<ID, OP>
+where
+    ID: Author,
+    OP: OperationId,
+{
     /// Returns all secrets, sorted by id.
     pub fn secrets(&self) -> Vec<GroupSecret> {
-        let mut secrets: Vec<GroupSecret> = self.secrets.values().cloned().collect();
+        let mut secrets: Vec<GroupSecret> = self
+            .secrets
+            .values()
+            .filter_map(|info| info.secret.as_ref())
+            .cloned()
+            .collect();
         secrets.sort_by_key(|secret| secret.id());
         secrets
     }
 }
 
-impl SecretBundle {
+impl<ID, OP> SecretBundle<ID, OP> {
     /// Inserts secret into bundle, ignoring duplicates.
-    pub fn insert(mut y: SecretBundleState, secret: GroupSecret) -> SecretBundleState {
-        y.secrets.insert(secret.id(), secret);
+    pub fn insert(
+        mut y: SecretBundleState<ID, OP>,
+        info: GroupSecretInfo<ID, OP>,
+    ) -> SecretBundleState<ID, OP> {
+        y.secrets.insert(info.id, info);
         y
     }
 
     /// Initialises empty secret bundle state.
-    pub fn init() -> SecretBundleState {
+    pub fn init() -> SecretBundleState<ID, OP> {
         SecretBundleState {
             secrets: HashMap::new(),
         }
