@@ -172,7 +172,20 @@ where
                     //
                     // => Return [2]
                     // ```
-                    OooResult::InOrder(operation)
+                    //
+                    // The operation may also close a gap below operations waiting in the buffer,
+                    // which are then in-order as well:
+                    //
+                    // ```text
+                    // [0] <- [1] <- Log in database
+                    //
+                    //               [3] <- Operation in ooo-Buffer
+                    //
+                    // [2] <- Incoming Operation
+                    //
+                    // => Return [2, 3]
+                    // ```
+                    self.pop_after(operation, log_id).await
                 } else {
                     // Operation is _after_ the log frontier and thus out-of-order / can't be
                     // appended to log yet.
@@ -210,6 +223,20 @@ where
                 // whole log / from seq_num=0.
                 self.push_and_pop_from(operation, None, log_id).await
             }
+        }
+    }
+
+    /// Returns an in-order operation together with any buffered operations it frees.
+    async fn pop_after<'a>(&self, operation: &'a Operation<E>, log_id: &L) -> OooResult<'a, E> {
+        let mut buffer = self.buffer.lock().await;
+        let freed = buffer.pop_from(Some(operation.hash), log_id.clone());
+        if freed.is_empty() {
+            OooResult::InOrder(operation)
+        } else {
+            let mut result = Vec::with_capacity(freed.len() + 1);
+            result.push(operation.clone());
+            result.extend(freed);
+            OooResult::Ordered(result)
         }
     }
 
