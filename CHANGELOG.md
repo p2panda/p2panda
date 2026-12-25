@@ -12,6 +12,7 @@ Highlights are marked with a pancake 🥞
 ### Added
 
 - net, node: `test_utils` API in builders to set seeded RNG for deterministic testing [#1651](https://github.com/p2panda/p2panda/pull/1651)
+- net: `dns_resolver` and `captive_portal_check` options on the iroh endpoint builder [#1672](https://github.com/p2panda/p2panda/pull/1672)
 
 ### Changed
 
