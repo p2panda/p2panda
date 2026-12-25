@@ -459,6 +459,48 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn ooo_gap_filled_in_order() {
+        let store = SqliteStore::temporary().await;
+        let log = TestLog::new();
+        let log_id = 1;
+        let topic = 1;
+        let ooo = OooBuffer::with_capacity(32);
+
+        let operation_0 = log.operation(b"zero", ());
+        let operation_1 = log.operation(b"one", ());
+        let operation_2 = log.operation(b"two", ());
+        let operation_3 = log.operation(b"three", ());
+
+        let result =
+            ingest_operation(&store, Some(&ooo), &operation_0, &log_id, &topic, false).await;
+        assert!(result.is_ok());
+
+        // [2] and [3] arrive before [1] and wait in the buffer.
+        let result =
+            ingest_operation(&store, Some(&ooo), &operation_2, &log_id, &topic, false).await;
+        assert_eq!(result, Ok(IngestResult::OutOfOrder));
+        let result =
+            ingest_operation(&store, Some(&ooo), &operation_3, &log_id, &topic, false).await;
+        assert_eq!(result, Ok(IngestResult::OutOfOrder));
+
+        // [1] is in order and closes the gap, so [2] and [3] are released with it.
+        let result =
+            ingest_operation(&store, Some(&ooo), &operation_1, &log_id, &topic, false).await;
+        assert!(matches!(result, Ok(IngestResult::Ordered(ref ops)) if ops.len() == 3));
+        assert!(ooo.is_empty().await);
+
+        let latest = tx_unwrap!(
+            store,
+            store
+                .get_latest_entry_tx(&log.author(), &log_id)
+                .await
+                .unwrap()
+                .unwrap()
+        );
+        assert_eq!(latest.header.seq_num, 3);
+    }
+
+    #[tokio::test]
     async fn ooo_operations() {
         let log = TestLog::new();
 
