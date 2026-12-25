@@ -16,6 +16,7 @@ Highlights are marked with a pancake 🥞
 ### Changed
 
 - core: Move `Rng` to `p2panda-core` and make use of CSPRNG consistent across all crates [#1650](https://github.com/p2panda/p2panda/pull/1650)
+- auth: `apply_action` is public, for `Resolver` implementations outside the crate [#1671](https://github.com/p2panda/p2panda/pull/1671)
 
 ### Fixed
 

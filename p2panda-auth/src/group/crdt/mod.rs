@@ -801,7 +801,14 @@ where
 }
 
 /// Apply an action to a single group state.
-pub(crate) fn apply_action<ID, OP, C>(
+///
+/// A `Resolver` uses this to rebuild `GroupCrdtInnerState::states` with the filter it computes,
+/// as `StrongRemove` does.
+///
+/// # Panics
+///
+/// Panics if the action is not `Create` and `groups_y` holds no state for `group_id`.
+pub fn apply_action<ID, OP, C>(
     mut groups_y: GroupStates<ID, C>,
     group_id: ID,
     id: OP,
