@@ -1,8 +1,11 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
+use std::time::Duration;
+
 use iroh::EndpointAddr;
 use iroh::endpoint::{AfterHandshakeOutcome, BeforeConnectOutcome, Connection, EndpointHooks};
 use iroh::protocol::ProtocolHandler;
+use iroh::tls::CaTlsConfig;
 use p2panda_core::VerifyingKey;
 use p2panda_core::test_utils::setup_logging;
 use tokio::sync::mpsc::{UnboundedSender, unbounded_channel};
@@ -27,7 +30,7 @@ async fn configure_authentication_per_relay() {
     let public_relay_url: iroh::RelayUrl = "https://public-relay.example.com".parse().unwrap();
 
     let address_book = AddressBook::builder().spawn().await.unwrap();
-    let (_, _, _, relay_map, _, _) = Builder::new(address_book)
+    let (_, _, _, relay_map, _, _, _) = Builder::new(address_book)
         .relay_url_with_token(first_relay_url.clone(), FIRST_AUTH_TOKEN)
         .relay_url_with_token(second_relay_url.clone(), SECOND_AUTH_TOKEN)
         .relay_url(public_relay_url.clone())
@@ -53,12 +56,34 @@ async fn configure_authentication_per_relay() {
 async fn relay_authentication_is_optional() {
     let relay_url: iroh::RelayUrl = "https://relay.example.com".parse().unwrap();
     let address_book = AddressBook::builder().spawn().await.unwrap();
-    let (_, _, _, relay_map, _, _) = Builder::new(address_book)
+    let (_, _, _, relay_map, _, _, _) = Builder::new(address_book)
         .relay_url(relay_url.clone())
         .build_args();
 
     let relay_config = relay_map.get(&relay_url).unwrap();
     assert_eq!(relay_config.auth_token, None);
+}
+
+#[tokio::test]
+async fn comes_online_through_a_relay_with_a_self_signed_certificate() {
+    // A relay serving TLS and QUIC address discovery on a port of its own, with a self-signed
+    // certificate.
+    let (relay_map, relay_url, _relay) = iroh::test_utils::run_relay_server().await.unwrap();
+    let relay = relay_map.get(&relay_url).unwrap();
+
+    let address_book = AddressBook::builder().spawn().await.unwrap();
+    let endpoint = Builder::new(address_book)
+        .relay(relay.as_ref().clone())
+        .ca_tls_config(CaTlsConfig::insecure_skip_verify())
+        .spawn()
+        .await
+        .unwrap();
+
+    // Well within the 3s iroh waits for relay probes that never answer.
+    let iroh_endpoint = endpoint.endpoint().await.unwrap();
+    tokio::time::timeout(Duration::from_secs(1), iroh_endpoint.online())
+        .await
+        .expect("online through the relay");
 }
 
 impl ProtocolHandler for EchoProtocol {
