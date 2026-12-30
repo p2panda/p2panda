@@ -10,7 +10,7 @@ pub type ChildActorFut<'a> =
 
 pub trait ChildActor
 where
-    Self: Send + 'static,
+    Self: Send + Sync + 'static,
 {
     fn on_start(
         &self,

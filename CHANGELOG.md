@@ -22,6 +22,7 @@ Highlights are marked with a pancake 🥞
 - encryption, discovery: Avoid non-deterministic `HashSet` randomness for better testing with seeded RNGs [#1651](https://github.com/p2panda/p2panda/pull/1651)
 - stream: Release buffered operations when an in-order operation closes the gap below them [#1670](https://github.com/p2panda/p2panda/pull/1670)
 - net: Don't start duplicate sync sessions for each topic a node holds [#1645](https://github.com/p2panda/p2panda/pull/1645)
+- net: Make extensions, operation and event types `Sync` for ractor's breaking change [#1677](https://github.com/p2panda/p2panda/pull/1677)
 
 ## [0.8.3] - 8/12/2026
 

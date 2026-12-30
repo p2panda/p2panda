@@ -24,7 +24,7 @@ where
         + Send
         + 'static,
     L: LogId + Debug + Send + 'static,
-    E: Extensions + Send + 'static,
+    E: Extensions + Send + Sync + 'static,
 {
     store: S,
     endpoint: Endpoint,
@@ -41,7 +41,7 @@ where
         + Send
         + 'static,
     L: LogId + Debug + Send + 'static,
-    E: Extensions + Send + 'static,
+    E: Extensions + Send + Sync + 'static,
 {
     pub fn new(store: S, endpoint: Endpoint, gossip: Gossip) -> Self {
         Self {
