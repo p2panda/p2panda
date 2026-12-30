@@ -48,7 +48,7 @@ use crate::{AddressBook, Discovery, Endpoint, Gossip, LogSync, MdnsDiscovery, Ne
 #[derive(Clone, Debug)]
 pub struct IrohNetwork<E>
 where
-    E: Debug + Clone + Serialize + for<'a> Deserialize<'a> + Send + 'static,
+    E: Debug + Clone + Serialize + for<'a> Deserialize<'a> + Send + Sync + 'static,
 {
     pub address_book: AddressBook,
     pub mdns: Option<MdnsDiscovery>,
@@ -60,7 +60,7 @@ where
 
 impl<E> IrohNetwork<E>
 where
-    E: Debug + Clone + Serialize + for<'a> Deserialize<'a> + Send + 'static,
+    E: Debug + Clone + Serialize + for<'a> Deserialize<'a> + Send + Sync + 'static,
 {
     /// Spawns the `IrohNetwork` using the provided configuration.
     ///
@@ -189,7 +189,7 @@ where
 #[derive(Debug, Error)]
 pub enum IrohNetworkError<E>
 where
-    E: Debug + Clone + Serialize + for<'a> Deserialize<'a> + Send + 'static,
+    E: Debug + Clone + Serialize + for<'a> Deserialize<'a> + Send + Sync + 'static,
 {
     #[error(transparent)]
     AddressBook(#[from] AddressBookError),
