@@ -12,9 +12,7 @@ use crate::data_scheme::dcgka_next::{
     Dcgka, DcgkaError, DcgkaState, DirectMessage, KeyAgreementAction, MembershipChange,
     OperationOutput, ProcessInput,
 };
-use crate::data_scheme::group_secret_next::{
-    GroupSecret, GroupSecretInfo, SecretBundle, SecretBundleState,
-};
+use crate::data_scheme::group_secret_next::{GroupSecret, SecretBundle, SecretBundleState};
 use crate::key_bundle::LongTermKeyBundle;
 use crate::traits::{IdentityManager, IdentityRegistry, PreKeyManager, PreKeyRegistry};
 
@@ -98,6 +96,7 @@ where
     KMG: IdentityManager<KMG::State> + PreKeyManager,
     KMG::State: Clone,
 {
+    /// Initialises a new, empty encryption group state.
     pub fn init(
         my_id: ID,
         my_keys: KMG::State,
@@ -117,7 +116,7 @@ where
         forge: &F,
         rng: &Rng,
     ) -> GroupResult<F::Operation, ID, OP, F, PKI, KMG> {
-        let secret = SecretBundle::<ID, OP>::generate(rng);
+        let secret = GroupSecret::from_rng(rng);
 
         let (y_dcgka_i, output) = Dcgka::create(y.dcgka, initial_members, &secret, rng)?;
         y.dcgka = y_dcgka_i;
@@ -184,7 +183,8 @@ where
         } else if next_members.contains(&y.my_id) {
             // One or more members might have been removed from the group. Since we are still in the
             // group ourselves we can introduce a new secret for post-compromise security.
-            let secret = SecretBundle::<ID, OP>::generate(rng);
+            let secret = GroupSecret::from_rng(rng);
+
             (
                 MembershipChange::Attenuation {
                     attenuation_ids,
@@ -222,7 +222,7 @@ where
         forge: &F,
         rng: &Rng,
     ) -> GroupResult<F::Operation, ID, OP, F, PKI, KMG> {
-        let secret = SecretBundle::<ID, OP>::generate(rng);
+        let secret = GroupSecret::from_rng(rng);
 
         let (y_dcgka_i, output) = Dcgka::update(y.dcgka, &secret, rng)?;
         y.dcgka = y_dcgka_i;
@@ -255,24 +255,11 @@ where
         )?;
         y.dcgka = y_dcgka_i;
 
-        for secret in secrets {
-            // TODO: Compute list of members who know about this secret.
-            let known_by = Vec::new();
-
-            y.secrets = SecretBundle::insert(
-                y.secrets,
-                GroupSecretInfo {
-                    id: secret.id(),
-                    secret: Some(secret),
-                    introduced_by: operation.hash(),
-                    known_by,
-                },
-            );
-        }
+        let y_i = Self::process_secrets(y, operation, secrets);
 
         // TODO: React with UPDATE or FORWARD.
 
-        Ok((y, None))
+        Ok((y_i, None))
     }
 
     /// Process a locally applied change to the key agreement state.
@@ -280,7 +267,7 @@ where
     /// This forges a new key agreement operation internally which needs to be published and
     /// persists the newly generated secret (if any given) in our secrets bundle.
     fn process_local(
-        mut y: EncryptionState<ID, OP, PKI, KMG>,
+        y: EncryptionState<ID, OP, PKI, KMG>,
         output: OperationOutput<ID, OP>,
         secret: Option<GroupSecret>,
         forge: &F,
@@ -293,22 +280,52 @@ where
             })
             .map_err(GroupError::Forge)?;
 
-        if let Some(secret) = secret {
-            // TODO: Compute list of members who know about this secret.
-            let known_by = Vec::new();
+        let y_i = Self::process_secrets(y, &operation, Vec::from_iter(secret));
 
-            y.secrets = SecretBundle::<ID, OP>::insert(
-                y.secrets,
-                GroupSecretInfo {
-                    id: secret.id(),
-                    secret: Some(secret),
-                    introduced_by: operation.hash(),
-                    known_by,
-                },
-            );
+        Ok((y_i, operation))
+    }
+
+    /// Takes what an operation has seen, who knows which secret after it and the secrets we've
+    /// learned from it into our state.
+    fn process_secrets(
+        mut y: EncryptionState<ID, OP, PKI, KMG>,
+        operation: &F::Operation,
+        secrets: Vec<GroupSecret>,
+    ) -> EncryptionState<ID, OP, PKI, KMG> {
+        let author = operation.author();
+
+        let (group_secret_id, attenuation_ids) = match operation.action() {
+            KeyAgreementAction::Create { group_secret_id }
+            | KeyAgreementAction::Update { group_secret_id } => (Some(group_secret_id), Vec::new()),
+            KeyAgreementAction::Incorporate {
+                attenuation_ids,
+                group_secret_id,
+            } => (group_secret_id, attenuation_ids),
+            KeyAgreementAction::Forward => (None, Vec::new()),
+        };
+
+        y.secrets = SecretBundle::record_operation(
+            y.secrets,
+            operation.hash(),
+            author,
+            &operation.dependencies(),
+            group_secret_id,
+            &attenuation_ids,
+        );
+
+        // The author and recipient of a direct message know the secrets inside of it.
+        for direct_message in operation.direct_messages() {
+            for id in [author, direct_message.recipient] {
+                y.secrets =
+                    SecretBundle::add_known_by(y.secrets, id, &direct_message.group_secret_ids);
+            }
         }
 
-        Ok((y, operation))
+        for secret in secrets {
+            y.secrets = SecretBundle::insert_secret(y.secrets, secret);
+        }
+
+        y
     }
 }
 
@@ -403,6 +420,7 @@ mod tests {
     struct TestForge {
         my_id: MemberId,
         next_message_id: RefCell<MessageId>,
+        dependencies: RefCell<Vec<MessageId>>,
     }
 
     impl TestForge {
@@ -413,6 +431,7 @@ mod tests {
                     sender: my_id,
                     seq: 0,
                 }),
+                dependencies: RefCell::new(Vec::new()),
             }
         }
     }
@@ -430,13 +449,17 @@ mod tests {
             &self,
             args: ForgeArgs<MemberId, MessageId>,
         ) -> Result<Self::Operation, Self::Error> {
+            let id = self.next_message_id.clone().into_inner();
+
             let operation = TestOperation {
                 sender: self.my_id,
-                id: self.next_message_id.clone().into_inner(),
+                id,
                 action: args.action,
                 direct_messages: args.direct_messages,
                 previous_secrets: args.previous_secrets,
-                dependencies: Vec::new(), // TODO
+                // Our own operation is the only dependency of the next one, tests need to set
+                // them manually after processing remote operations.
+                dependencies: self.dependencies.replace(vec![id]),
             };
 
             self.next_message_id.replace_with(|previous| {
@@ -470,24 +493,29 @@ mod tests {
             KeyManager::init_and_generate_prekey(&identity_secret, Lifetime::default(), &rng)
                 .unwrap()
         };
-        let _bob_registry = KeyRegistry::<MemberId>::init();
+        let bob_registry = KeyRegistry::<MemberId>::init();
         let bob_prekey_bundle = KeyManager::prekey_bundle(&bob_manager).unwrap();
 
-        let _charlie_manager = {
+        let charlie_manager = {
             let identity_secret = SecretKey::from_bytes(rng.random_array());
             KeyManager::init_and_generate_prekey(&identity_secret, Lifetime::default(), &rng)
                 .unwrap()
         };
         let _charlie_registry = KeyRegistry::<MemberId>::init();
-        let charlie_prekey_bundle = KeyManager::prekey_bundle(&bob_manager).unwrap();
+        let charlie_prekey_bundle = KeyManager::prekey_bundle(&charlie_manager).unwrap();
 
-        // Alice registers Bob's and Charlie's prekeys.
+        // Alice registers Bob's and Charlie's prekeys, Bob registers Charlie's prekeys.
 
         let alice_registry =
             KeyRegistry::add_longterm_bundle(alice_registry, bob, bob_prekey_bundle).unwrap();
-        let alice_registry =
-            KeyRegistry::add_longterm_bundle(alice_registry, charlie, charlie_prekey_bundle)
-                .unwrap();
+        let alice_registry = KeyRegistry::add_longterm_bundle(
+            alice_registry,
+            charlie,
+            charlie_prekey_bundle.clone(),
+        )
+        .unwrap();
+        let bob_registry =
+            KeyRegistry::add_longterm_bundle(bob_registry, charlie, charlie_prekey_bundle).unwrap();
 
         // Alice creates a group with Bob and Charlie.
 
@@ -501,10 +529,51 @@ mod tests {
 
         let alice_forge = TestForge::new(alice);
 
-        let (_alice_y_i, alice_op_1) =
+        let (alice_y, alice_op_1) =
             EncryptionGroup::create(alice_y, vec![alice, bob, charlie], &alice_forge, &rng)
                 .unwrap();
 
-        println!("{:?}", alice_op_1);
+        // Bob processes it and learns about the same secret.
+
+        let bob_y: TestGroupState = EncryptionGroup::<
+            MemberId,
+            MessageId,
+            TestForge,
+            KeyRegistry<MemberId>,
+            KeyManager,
+        >::init(bob, bob_manager, bob_registry);
+
+        let bob_forge = TestForge::new(bob);
+
+        let (bob_y, _) = EncryptionGroup::<_, _, TestForge, _, _>::process_remote(
+            bob_y,
+            vec![alice, bob, charlie],
+            &alice_op_1,
+        )
+        .unwrap();
+        bob_forge.dependencies.replace(vec![alice_op_1.id]);
+
+        let secret_1 = alice_y.secrets.latest_secret().unwrap().clone();
+        assert_eq!(bob_y.secrets.latest_secret(), Some(&secret_1));
+
+        // Bob updates the group, both use the new secret from now on.
+
+        let (bob_y, bob_op_1) = EncryptionGroup::update(bob_y, &bob_forge, &rng).unwrap();
+
+        let (alice_y, _) = EncryptionGroup::<_, _, TestForge, _, _>::process_remote(
+            alice_y,
+            vec![alice, bob, charlie],
+            &bob_op_1,
+        )
+        .unwrap();
+        alice_forge.dependencies.replace(vec![bob_op_1.id]);
+
+        let secret_2 = bob_y.secrets.latest_secret().unwrap().clone();
+        assert!(
+            alice_y
+                .secrets
+                .is_secret_before(&secret_1.id(), &secret_2.id())
+        );
+        assert_eq!(alice_y.secrets.latest_secret(), Some(&secret_2));
     }
 }

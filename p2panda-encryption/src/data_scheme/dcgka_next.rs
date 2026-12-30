@@ -106,6 +106,7 @@ where
         group_secret: &GroupSecret,
         rng: &Rng,
     ) -> DcgkaResult<ID, PKI, KMG, OperationOutput<ID, OP>> {
+        // De-duplicate members and make sure we are part of the set.
         y.members = HashSet::from_iter(initial_members);
         y.members.insert(y.my_id);
 
