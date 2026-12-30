@@ -46,7 +46,7 @@ where
         + Send
         + 'static,
     L: LogId + Debug + Send + 'static,
-    E: Extensions + Send + 'static,
+    E: Extensions + Send + Sync + 'static,
 {
     inner: Arc<RwLock<Inner<E>>>,
     _phantom: PhantomData<(S, L)>,
@@ -55,7 +55,7 @@ where
 #[derive(Debug)]
 struct Inner<E>
 where
-    E: Extensions + Send + 'static,
+    E: Extensions + Send + Sync + 'static,
 {
     #[allow(clippy::type_complexity)]
     actor_ref: ActorRef<ToSyncManager<Operation<E>, TopicLogSyncEvent<E>>>,
@@ -69,7 +69,7 @@ where
         + Send
         + 'static,
     L: LogId + Debug + Send + 'static,
-    E: Extensions + Send + 'static,
+    E: Extensions + Send + Sync + 'static,
 {
     #[allow(clippy::type_complexity)]
     pub(crate) fn new(
@@ -122,7 +122,7 @@ where
 
 impl<E> Drop for Inner<E>
 where
-    E: Extensions + Send + 'static,
+    E: Extensions + Send + Sync + 'static,
 {
     fn drop(&mut self) {
         self.actor_ref.stop(None);

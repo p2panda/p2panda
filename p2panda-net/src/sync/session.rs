@@ -16,9 +16,9 @@ use tokio::sync::mpsc;
 pub trait SessionBuilder: Clone + Send + 'static {
     type Protocol: Protocol + Send + 'static;
 
-    type Operation: Digest<Hash> + Clone + Debug + Send + 'static;
+    type Operation: Digest<Hash> + Clone + Debug + Send + Sync + 'static;
 
-    type Event: SyncSessionItem<Self::Operation> + Clone + Debug + Send + 'static;
+    type Event: SyncSessionItem<Self::Operation> + Clone + Debug + Send + Sync + 'static;
 
     fn build(
         &self,

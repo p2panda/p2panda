@@ -42,7 +42,7 @@ where
         + Send
         + 'static,
     L: LogId + Debug + Send + 'static,
-    E: Extensions + Send + 'static,
+    E: Extensions + Send + Sync + 'static,
 {
     type Protocol = TopicLogSync<Topic, S, L, E>;
 
