@@ -7,11 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 Highlights are marked with a pancake 🥞
 
-## Unreleased
+## [Unreleased]
+
+## [0.8.4] - 31/12/2026
 
 ### Added
 
 - net, node: `test_utils` API in builders to set seeded RNG for deterministic testing [#1651](https://github.com/p2panda/p2panda/pull/1651)
+- node: Define `EventDelivery` traits and types [#1608](https://github.com/p2panda/p2panda/pull/1608)
 
 ### Changed
 
@@ -29,7 +32,6 @@ Highlights are marked with a pancake 🥞
 ### Added
 
 - net: Introduce a unified `IrohNetwork` API [#1609](https://github.com/p2panda/p2panda/pull/1609)
-- node: Define `EventDelivery` traits and types [#1608](https://github.com/p2panda/p2panda/pull/1608)
 
 ### Changed
 
@@ -493,7 +495,8 @@ Highlights are marked with a pancake 🥞
 
 Version `v0.1.0` represents the first release of the new p2panda stack! You can find out more details by reading our [blog](https://p2panda.org/2024/12/06/p2panda-release.html).
 
-[unreleased]: https://github.com/p2panda/p2panda/compare/v0.8.3...HEAD
+[unreleased]: https://github.com/p2panda/p2panda/compare/v0.8.4...HEAD
+[0.8.4]: https://github.com/p2panda/p2panda/compare/v0.8.3...v0.8.4
 [0.8.3]: https://github.com/p2panda/p2panda/compare/v0.8.2...v0.8.3
 [0.8.2]: https://github.com/p2panda/p2panda/compare/v0.8.1...v0.8.2
 [0.8.1]: https://github.com/p2panda/p2panda/compare/v0.8.0...v0.8.1
