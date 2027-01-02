@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
-//! Subscribe to address book updates and rejoin the gossip with the given nodes if we're actively
-//! interested in the associated topics.
+//! Subscribe to address book updates and join the gossip with newly discovered nodes if we're
+//! actively interested in the associated topics.
 use std::collections::HashSet;
 
 use p2panda_core::Topic;
@@ -103,7 +103,7 @@ impl ThreadLocalActor for GossipHealer {
 
                 tokio::select! {
                     Some(event) = topic_watcher.recv() => {
-                        // Re-join the gossip overlay when the set of interested nodes changed.
+                        // Join newly discovered nodes when the set of interested nodes changed.
                         //
                         // We receive this set from the address book / discovery layer and utilise
                         // this information coming from an external source to "heal" potential
@@ -111,17 +111,31 @@ impl ThreadLocalActor for GossipHealer {
                         //
                         // HyParView can't automatically recover from these fragmentations, this
                         // approach makes it possible & gossipping more robust.
-                        state.topic_endpoint_ids = Vec::from_iter(event.value.into_iter().filter_map(|node_id| {
+                        //
+                        // We do not join the nodes we already knew about.
+                        let new_endpoint_ids: Vec<iroh::EndpointId> = event
+                            .difference
+                            .unwrap_or_default()
+                            .into_iter()
+                            // The difference also contains removed nodes.
+                            .filter(|node_id| event.value.contains(node_id))
                             // Remove ourselves from list.
-                            if node_id != state.my_node_id {
-                                Some(from_verifying_key(node_id))
-                            } else {
-                                None
-                            }
-                        }));
-                        state
-                            .gossip_session_ref
-                            .send_message(ToGossipSession::JoinNodes(state.topic_endpoint_ids.clone()))?;
+                            .filter(|node_id| *node_id != state.my_node_id)
+                            .map(from_verifying_key)
+                            .collect();
+
+                        state.topic_endpoint_ids = event
+                            .value
+                            .into_iter()
+                            .filter(|node_id| *node_id != state.my_node_id)
+                            .map(from_verifying_key)
+                            .collect();
+
+                        if !new_endpoint_ids.is_empty() {
+                            state
+                                .gossip_session_ref
+                                .send_message(ToGossipSession::JoinNodes(new_endpoint_ids))?;
+                        }
                     },
                     Some(_) = node_watcher.recv() => {
                         // Re-join the gossip overlay when we've changed our transport info.
